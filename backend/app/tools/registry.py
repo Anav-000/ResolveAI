@@ -81,6 +81,28 @@ from app.tools.product_tools import (
     handle_retrieve_product_context,
     handle_revise_prd,
 )
+from app.tools.governance_tools import (
+    CreateFollowUpInput,
+    FlagKnowledgeContradictionInput,
+    GetTicketContextInput,
+    ProposeKnowledgeUpdateInput,
+    RecordResolutionKnowledgeInput,
+    RecordTicketBlockerInput,
+    RecordTicketProgressInput,
+    RequestResolutionValidationInput,
+    RequestTicketAssignmentInput,
+    RetrieveKnowledgeVersionsInput,
+    handle_create_follow_up,
+    handle_flag_knowledge_contradiction,
+    handle_get_ticket_context,
+    handle_propose_knowledge_update,
+    handle_record_resolution_knowledge,
+    handle_record_ticket_blocker,
+    handle_record_ticket_progress,
+    handle_request_resolution_validation,
+    handle_request_ticket_assignment,
+    handle_retrieve_knowledge_versions,
+)
 
 SENSITIVE_KEY_PATTERN = re.compile(r"(api_key|token|secret|password|authorization|credential)", re.I)
 
@@ -268,6 +290,7 @@ class ToolRegistry:
         self._register_phase1_tools()
         self._register_phase2_tools()
         self._register_phase3_tools()
+        self._register_phase4_tools()
 
     def register(self, tool: RegisteredTool) -> None:
         self._tools[tool.name] = tool
@@ -277,13 +300,13 @@ class ToolRegistry:
     ) -> list[ToolSpec]:
         """Expose only tools permitted for the actor and relevant to the current case phase."""
         if case_status is None:
-            allowed_groups = {"core", "intake", "intake_or_product", "engineering", "product"}
+            allowed_groups = {"core", "intake", "intake_or_product", "engineering", "product", "governance"}
         elif case_status in ENGINEERING_TOOL_STATUSES:
-            allowed_groups = {"core", "engineering"}
+            allowed_groups = {"core", "engineering", "governance"}
         elif case_status in PRODUCT_TOOL_STATUSES:
-            allowed_groups = {"core", "intake_or_product", "product"}
+            allowed_groups = {"core", "intake_or_product", "product", "governance"}
         else:
-            allowed_groups = {"core", "intake", "intake_or_product"}
+            allowed_groups = {"core", "intake", "intake_or_product", "governance"}
 
         specs: list[ToolSpec] = []
         for tool in self._tools.values():
@@ -795,6 +818,118 @@ class ToolRegistry:
             )
         )
 
+    def _register_phase4_tools(self) -> None:
+        self.register(
+            RegisteredTool(
+                name="get_ticket_context",
+                description="Retrieve engineering tickets, ownership, dependencies, blockers, and status history for the case.",
+                input_model=GetTicketContextInput,
+                required_permission="cases:read",
+                handler=handle_get_ticket_context,
+                mutates_state=False,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="request_ticket_assignment",
+                description="Assign an internal ticket owner by email.",
+                input_model=RequestTicketAssignmentInput,
+                required_permission="tickets:assign",
+                handler=handle_request_ticket_assignment,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="record_ticket_progress",
+                description="Record a progress update on an engineering ticket.",
+                input_model=RecordTicketProgressInput,
+                required_permission="tickets:update",
+                handler=handle_record_ticket_progress,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="record_ticket_blocker",
+                description="Record a blocker or blocking ticket dependency and mark the ticket blocked.",
+                input_model=RecordTicketBlockerInput,
+                required_permission="tickets:update",
+                handler=handle_record_ticket_blocker,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="create_follow_up",
+                description="Schedule a persistent stakeholder follow-up reminder with bounded escalation.",
+                input_model=CreateFollowUpInput,
+                required_permission="tools:followup_manage",
+                handler=handle_create_follow_up,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="request_resolution_validation",
+                description="Submit expected/observed outcomes and completion evidence to request human validation before closing a case.",
+                input_model=RequestResolutionValidationInput,
+                required_permission="tools:resolution_request",
+                handler=handle_request_resolution_validation,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="retrieve_knowledge_versions",
+                description="Retrieve all immutable historical, active, proposed, and disputed versions of a knowledge record.",
+                input_model=RetrieveKnowledgeVersionsInput,
+                required_permission="tools:knowledge_read",
+                handler=handle_retrieve_knowledge_versions,
+                mutates_state=False,
+                phase_group="core",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="propose_knowledge_update",
+                description="Propose a new immutable knowledge version for human review without overwriting active policy.",
+                input_model=ProposeKnowledgeUpdateInput,
+                required_permission="tools:knowledge_propose",
+                handler=handle_propose_knowledge_update,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="flag_knowledge_contradiction",
+                description="Flag a knowledge record as disputed when contradictory evidence or outdated rules are found.",
+                input_model=FlagKnowledgeContradictionInput,
+                required_permission="tools:knowledge_propose",
+                handler=handle_flag_knowledge_contradiction,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="record_resolution_knowledge",
+                description="Record a reusable proposed resolution summary for human knowledge approval.",
+                input_model=RecordResolutionKnowledgeInput,
+                required_permission="tools:knowledge_propose",
+                handler=handle_record_resolution_knowledge,
+                mutates_state=True,
+                phase_group="governance",
+            )
+        )
+
 
 # --- Tool Handlers ---
 
@@ -873,8 +1008,11 @@ def _handle_get_case_context(ctx: ToolRuntimeContext, args: GetCaseContextInput)
 
 def _handle_search_knowledge(ctx: ToolRuntimeContext, args: SearchKnowledgeInput) -> dict[str, Any]:
     query_tokens = _tokenize(args.query)
+    # Include active and disputed knowledge (disputed surfaced with explicit warning); exclude unapproved proposed/outdated
     q = ctx.db.query(KnowledgeRecord).filter(
-        KnowledgeRecord.status == KnowledgeStatus.ACTIVE.value
+        KnowledgeRecord.status.in_(
+            [KnowledgeStatus.ACTIVE.value, KnowledgeStatus.DISPUTED.value]
+        )
     )
     if args.category is not None:
         q = q.filter(KnowledgeRecord.category == args.category.value)
@@ -885,7 +1023,8 @@ def _handle_search_knowledge(ctx: ToolRuntimeContext, args: SearchKnowledgeInput
         doc_tokens = _tokenize(f"{rec.title} {rec.content} {rec.tags_json}")
         overlap = len(query_tokens & doc_tokens)
         phrase_bonus = 2.0 if args.query.lower() in rec.content.lower() or args.query.lower() in rec.title.lower() else 0.0
-        score = overlap + phrase_bonus
+        verified_boost = 0.5 if rec.status == KnowledgeStatus.ACTIVE.value and rec.verification_status == "verified" else 0.0
+        score = overlap + phrase_bonus + (verified_boost if overlap > 0 or phrase_bonus > 0 else 0.0)
         if score > 0:
             scored.append((score, rec))
 
@@ -894,7 +1033,7 @@ def _handle_search_knowledge(ctx: ToolRuntimeContext, args: SearchKnowledgeInput
 
     return {
         "query": args.query,
-        "retrieval_method": "lexical_token_tag_scoring_mvp",
+        "retrieval_method": "provenance_aware_lexical_mvp",
         "results_count": len(top_items),
         "results": [
             {
@@ -902,6 +1041,9 @@ def _handle_search_knowledge(ctx: ToolRuntimeContext, args: SearchKnowledgeInput
                 "slug": rec.slug,
                 "title": rec.title,
                 "category": rec.category,
+                "status": rec.status,
+                "verification_status": rec.verification_status,
+                "conflict_warning": rec.conflict_notes if rec.status == KnowledgeStatus.DISPUTED.value else None,
                 "source_provenance": rec.source_provenance,
                 "is_sample_sandbox": rec.is_sample_sandbox,
                 "version": rec.version,

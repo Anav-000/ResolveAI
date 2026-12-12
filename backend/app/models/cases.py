@@ -74,6 +74,13 @@ class Case(TimestampMixin, Base):
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     active_run_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
 
+    # Phase 4 Ownership, Visibility & Resolution Validation
+    visibility: Mapped[str] = mapped_column(String(30), default="team", nullable=False)
+    owner_identity: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    resolution_status: Mapped[str] = mapped_column(String(40), default="none", nullable=False)
+    resolved_by_identity: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     conversations: Mapped[list["Conversation"]] = relationship(
         "Conversation", back_populates="case", cascade="all, delete-orphan"
     )

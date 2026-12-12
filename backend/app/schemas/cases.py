@@ -19,6 +19,7 @@ class CreateCaseRequest(BaseModel):
     request_text: str = Field(min_length=5, max_length=8000)
     title: str | None = Field(default=None, min_length=3, max_length=255)
     run_agent: bool = Field(default=True)
+    visibility: str = Field(default="team", pattern="^(team|restricted)$")
 
 
 class SubmitMessageRequest(BaseModel):
@@ -44,6 +45,11 @@ class CaseSummaryDTO(BaseModel):
     title: str
     original_request: str
     requester_identity: str
+    owner_identity: str | None = None
+    visibility: str = "team"
+    resolution_status: str | None = None
+    resolved_by_identity: str | None = None
+    resolved_at: datetime | None = None
     current_classification: CaseClassification | str
     classification_subtype: str | None = None
     classification_provisional: bool
@@ -182,6 +188,10 @@ class KnowledgeRecordDTO(BaseModel):
     is_sample_sandbox: bool
     version: int
     status: str
+    current_version_id: str | None = None
+    verification_status: str = "verified"
+    conflict_notes: str | None = None
+    approved_by_identity: str | None = None
     tags: list[str]
     created_at: datetime
     updated_at: datetime

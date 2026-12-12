@@ -6,7 +6,7 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Platform Overview",
     phase: "Phase 0",
     implemented: true,
-    description: "Live API, database, and LLM provider configuration diagnostics.",
+    description: "Live API, database, observability KPIs, and LLM provider diagnostics.",
   },
   {
     id: "workspace",
@@ -14,7 +14,7 @@ export const NAV_ITEMS: NavItem[] = [
     phase: "Phase 1",
     implemented: true,
     description:
-      "Natural-language problem intake, contextual follow-ups, evidence-backed classification, and tool execution traces.",
+      "Natural-language problem intake, follow-ups, evidence-backed classification, resolution validation, and traces.",
   },
   {
     id: "cases",
@@ -51,25 +51,41 @@ export const NAV_ITEMS: NavItem[] = [
   {
     id: "tickets",
     label: "Engineering Tickets",
-    phase: "Phase 3",
+    phase: "Phase 4",
     implemented: true,
     description:
-      "Actionable engineering work items generated strictly from human-approved PRDs.",
+      "Ticket ownership, internal assignments, dependencies, blockers, and validated completion lifecycle.",
+  },
+  {
+    id: "followups",
+    label: "Follow-ups & Inbox",
+    phase: "Phase 4",
+    implemented: true,
+    description:
+      "Scheduled stakeholder reminders, overdue escalations, and persistent in-app notification inbox.",
   },
   {
     id: "knowledge",
-    label: "Knowledge & Follow-ups",
+    label: "Knowledge Base",
     phase: "Phase 4",
-    implemented: false,
+    implemented: true,
     description:
-      "Historical bugs, business rules, duplicate detection, ownership tracking, and recovery.",
+      "Immutable knowledge versions, disputed policy resolution, and continuous learning from resolved cases.",
+  },
+  {
+    id: "audit",
+    label: "Audit & Observability",
+    phase: "Phase 4",
+    implemented: true,
+    description:
+      "Database-derived telemetry, actor audit trails, security denials, and secret-redacted governance events.",
   },
   {
     id: "evaluations",
-    label: "Evaluations & Audit",
+    label: "Evaluations",
     phase: "Phase 6",
     implemented: false,
     description:
-      "Scenario acceptance suites, latency/token telemetry, and immutable audit trails.",
+      "Automated scenario acceptance suites and cross-model regression benchmarking.",
   },
 ];

@@ -19,6 +19,7 @@ from app.models import (
     ProductRequirement,
     RequirementConflict,
     RequirementDecision,
+    TicketStatusHistory,
 )
 from app.models.base import utc_now
 from app.models.enums import CaseStatus
@@ -32,6 +33,7 @@ from app.schemas.product import (
     RequirementConflictDTO,
     RequirementDecisionDTO,
     StructuredPRDSchema,
+    TicketProgressNoteDTO,
 )
 from app.services.workflow import validate_transition
 
@@ -640,9 +642,20 @@ def generate_tickets_for_approved_prd(
             edge_cases_json=json.dumps(item.edge_cases),
             priority=item.priority,
             assigned_role="unassigned_engineering_queue",
-            status="ready",
+            status="open",
         )
         db.add(ticket)
+        db.flush()
+        db.add(
+            TicketStatusHistory(
+                ticket_id=ticket.id,
+                case_id=case.id,
+                previous_status="none",
+                new_status="open",
+                actor_identity=actor_identity,
+                reason=f"Generated from approved PRD v{prd.version_number}",
+            )
+        )
         created_count += 1
 
     db.flush()
@@ -754,6 +767,23 @@ def to_approval_dto(row: Approval) -> ApprovalDTO:
 
 
 def to_ticket_dto(row: EngineeringTicket) -> EngineeringTicketDTO:
+    progress_items: list[TicketProgressNoteDTO] = []
+    raw_notes = getattr(row, "progress_notes_json", None)
+    if raw_notes:
+        try:
+            parsed = json.loads(raw_notes)
+            if isinstance(parsed, list):
+                for item in parsed:
+                    if isinstance(item, dict) and item.get("note"):
+                        progress_items.append(
+                            TicketProgressNoteDTO(
+                                author_identity=str(item.get("author_identity") or "system"),
+                                note=str(item.get("note")),
+                                created_at=str(item.get("created_at") or ""),
+                            )
+                        )
+        except json.JSONDecodeError:
+            pass
     return EngineeringTicketDTO(
         id=row.id,
         case_id=row.case_id,
@@ -770,6 +800,13 @@ def to_ticket_dto(row: EngineeringTicket) -> EngineeringTicketDTO:
         assigned_role=row.assigned_role,
         status=row.status,
         blocker_info=row.blocker_info,
+        owner_identity=getattr(row, "owner_identity", None),
+        assignee_id=getattr(row, "assignee_id", None),
+        due_at=getattr(row, "due_at", None),
+        blocked_by_ticket_ids=_load_json_list(getattr(row, "blocked_by_ticket_ids_json", None)),
+        progress_notes=progress_items,
+        completion_evidence=getattr(row, "completion_evidence", None),
+        investigation_id=getattr(row, "investigation_id", None),
         created_at=row.created_at,
         updated_at=row.updated_at,
     )

@@ -38,6 +38,22 @@ def db_session(test_engine: Engine) -> Generator[Session, None, None]:
         session.close()
 
 
+def auth_headers(
+    client: TestClient,
+    email: str = "pm-lead@resolveai.local",
+    password: str | None = None,
+) -> dict[str, str]:
+    """Authenticate cleanly via the real login endpoint and return Bearer headers."""
+    pw = password if password is not None else Settings().demo_account_password
+    res = client.post(
+        "/api/v1/auth/login",
+        json={"email": email, "password": pw},
+    )
+    assert res.status_code == 200, f"Login failed for {email}: {res.text}"
+    token = res.json()["data"]["access_token"]
+    return {"Authorization": f"Bearer {token}"}
+
+
 @pytest.fixture()
 def client(test_engine: Engine) -> Generator[TestClient, None, None]:
     """Provide a FastAPI TestClient wired to the isolated test database."""

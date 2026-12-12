@@ -241,7 +241,18 @@ class EngineeringTicket(TimestampMixin, Base):
     assigned_role: Mapped[str] = mapped_column(
         String(80), default="unassigned_engineering_queue", nullable=False
     )
-    status: Mapped[str] = mapped_column(String(40), default="ready", nullable=False, index=True)
+    owner_identity: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    assignee_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    blocked_by_ticket_ids_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    progress_notes_json: Mapped[str] = mapped_column(Text, default="[]", nullable=False)
+    completion_evidence: Mapped[str | None] = mapped_column(Text, nullable=True)
+    investigation_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("engineering_investigations.id", ondelete="SET NULL"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(40), default="open", nullable=False, index=True)
     blocker_info: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     requirement: Mapped["ProductRequirement"] = relationship(

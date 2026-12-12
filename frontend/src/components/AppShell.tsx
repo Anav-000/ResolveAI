@@ -1,18 +1,21 @@
 import {
   Activity,
+  Bell,
   BookOpen,
   ClipboardCheck,
   ClipboardList,
   FileText,
   FlaskConical,
   FolderKanban,
+  LogOut,
   Menu,
   MessageSquareCode,
+  ShieldAlert,
   ShieldCheck,
   Ticket,
   X,
 } from "lucide-react";
-import type { NavSectionId } from "../types/api";
+import type { AuthUser, NavSectionId } from "../types/api";
 import { NAV_ITEMS } from "./navItems";
 
 const ICON_MAP: Record<NavSectionId, typeof Activity> = {
@@ -23,7 +26,9 @@ const ICON_MAP: Record<NavSectionId, typeof Activity> = {
   prds: FileText,
   approvals: ClipboardCheck,
   tickets: Ticket,
+  followups: Bell,
   knowledge: BookOpen,
+  audit: ShieldAlert,
   evaluations: ClipboardList,
 };
 
@@ -49,7 +54,7 @@ export function Sidebar({
           </div>
           <div>
             <p className="text-sm font-semibold tracking-tight text-slate-100">ResolveAI</p>
-            <p className="text-[11px] text-slate-400">Phase 3 — Product & Engineering</p>
+            <p className="text-[11px] text-slate-400">Phase 4 — Governance &amp; Learning</p>
           </div>
         </div>
         <button
@@ -131,9 +136,11 @@ export function Sidebar({
 interface TopBarProps {
   activeTitle: string;
   onOpenMobile: () => void;
+  currentUser: AuthUser;
+  onLogout: () => void;
 }
 
-export function TopBar({ activeTitle, onOpenMobile }: TopBarProps) {
+export function TopBar({ activeTitle, onOpenMobile, currentUser, onLogout }: TopBarProps) {
   return (
     <header className="flex h-16 items-center justify-between border-b border-slate-800 bg-slate-900/60 px-4 sm:px-6">
       <div className="flex items-center gap-3">
@@ -153,9 +160,22 @@ export function TopBar({ activeTitle, onOpenMobile }: TopBarProps) {
         </div>
       </div>
 
-      <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
-        MVP Phase 2
-      </span>
+      <div className="flex items-center gap-2.5">
+        <div className="hidden text-right sm:block">
+          <p className="text-xs font-medium text-slate-200">{currentUser.display_name}</p>
+          <p className="text-[10px] font-mono text-indigo-300">
+            {currentUser.email} • {currentUser.role}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
+        >
+          <LogOut className="h-3.5 w-3.5" />
+          Sign Out
+        </button>
+      </div>
     </header>
   );
 }

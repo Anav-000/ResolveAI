@@ -18,8 +18,14 @@ from app.models.engineering import (
     PatchAttempt,
     TestExecution,
 )
-from app.models.foundation import AuditEvent, Role, User
-from app.models.knowledge import KnowledgeRecord
+from app.models.foundation import AuditEvent, AuthSession, Role, User
+from app.models.governance import (
+    FollowUp,
+    InAppNotification,
+    ResolutionValidation,
+    TicketStatusHistory,
+)
+from app.models.knowledge import AgentFeedback, KnowledgeRecord, KnowledgeVersion
 from app.models.product import (
     Approval,
     EngineeringTicket,
@@ -33,6 +39,7 @@ __all__ = [
     "Base",
     "Role",
     "User",
+    "AuthSession",
     "AuditEvent",
     "Case",
     "Conversation",
@@ -42,6 +49,8 @@ __all__ = [
     "AgentRun",
     "ToolExecutionRecord",
     "KnowledgeRecord",
+    "KnowledgeVersion",
+    "AgentFeedback",
     "EngineeringWorkspace",
     "EngineeringInvestigation",
     "PatchAttempt",
@@ -54,4 +63,8 @@ __all__ = [
     "RequirementConflict",
     "Approval",
     "EngineeringTicket",
+    "TicketStatusHistory",
+    "FollowUp",
+    "InAppNotification",
+    "ResolutionValidation",
 ]

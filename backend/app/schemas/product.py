@@ -133,6 +133,12 @@ class ApprovalDTO(BaseModel):
     created_at: datetime
 
 
+class TicketProgressNoteDTO(BaseModel):
+    author_identity: str
+    note: str
+    created_at: str
+
+
 class EngineeringTicketDTO(BaseModel):
     id: str
     case_id: str
@@ -149,6 +155,13 @@ class EngineeringTicketDTO(BaseModel):
     assigned_role: str
     status: str
     blocker_info: str | None = None
+    owner_identity: str | None = None
+    assignee_id: str | None = None
+    due_at: datetime | None = None
+    blocked_by_ticket_ids: list[str] = Field(default_factory=list)
+    progress_notes: list[TicketProgressNoteDTO] = Field(default_factory=list)
+    completion_evidence: str | None = None
+    investigation_id: str | None = None
     created_at: datetime
     updated_at: datetime
 

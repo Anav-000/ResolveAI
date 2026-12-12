@@ -1,7 +1,8 @@
 """ResolveAI FastAPI application entrypoint."""
 
+import asyncio
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -13,6 +14,7 @@ from app.core.database import SessionLocal, check_db_connection, engine
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
+from app.services.governance_service import evaluate_due_follow_ups
 from app.services.knowledge_seed import ensure_seed_data
 
 
@@ -45,9 +47,31 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             }
         },
     )
+    worker_task: asyncio.Task[None] | None = None
+    if connected and settings.environment != "test" and settings.enable_background_followup_worker:
+        async def _followup_loop() -> None:
+            interval = max(10, settings.followup_worker_interval_seconds)
+            while True:
+                try:
+                    await asyncio.sleep(interval)
+                    with SessionLocal() as worker_db:
+                        res = evaluate_due_follow_ups(worker_db)
+                        if res.notifications_created > 0:
+                            worker_db.commit()
+                except asyncio.CancelledError:
+                    break
+                except Exception as exc:
+                    logger.warning("Follow-up scheduler iteration failed: %s", exc)
+
+        worker_task = asyncio.create_task(_followup_loop())
+
     try:
         yield
     finally:
+        if worker_task is not None:
+            worker_task.cancel()
+            with suppress(asyncio.CancelledError):
+                await worker_task
         engine.dispose()
         logger.info("ResolveAI backend shutdown complete")
 

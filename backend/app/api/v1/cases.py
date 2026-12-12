@@ -1,14 +1,15 @@
 """REST API endpoints for cases, conversations, messages, agent runs, and traces."""
 
-from fastapi import APIRouter, Depends, Header, Query, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.orm import Session
 
 from app.agent.orchestrator import AgentOrchestrator
 from app.agent.provider import LLMProvider, ProviderError, build_llm_provider
+from app.api.v1.auth import get_authenticated_actor
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.exceptions import AppError, NotFoundError
-from app.core.identity import ActorContext, resolve_actor_from_header
+from app.core.identity import ActorContext, enforce_case_access
 from app.core.logging import request_id_ctx
 import json
 
@@ -78,13 +79,7 @@ def get_llm_provider(settings: Settings = Depends(get_settings)) -> LLMProvider:
     return build_llm_provider(settings)
 
 
-def get_current_actor(
-    x_resolveai_actor: str | None = Header(default=None, alias="X-ResolveAI-Actor"),
-    db: Session = Depends(get_db),
-    settings: Settings = Depends(get_settings),
-) -> ActorContext:
-    """Resolve trusted server-side actor identity (never from client request body)."""
-    return resolve_actor_from_header(x_resolveai_actor, db=db, settings=settings)
+get_current_actor = get_authenticated_actor
 
 
 def _require_permission(actor: ActorContext, permission: str) -> None:
@@ -123,6 +118,7 @@ def create_case(
         request_text=payload.request_text,
         title=payload.title,
         actor=actor,
+        visibility=payload.visibility,
         request_id=request_id_ctx.get(),
     )
 
@@ -186,6 +182,7 @@ def get_cases(
         status=case_status,
         classification=classification,
         search=search,
+        actor=actor,
     )
     return success_response(items)
 
@@ -202,6 +199,7 @@ def get_case_detail(
 ) -> ApiResponse[CaseDetailDTO]:
     _require_permission(actor, "cases:read")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     return success_response(build_case_detail(db, case))
 
 
@@ -216,7 +214,8 @@ def get_case_conversations(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[ConversationDTO]]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     conversations = (
         db.query(Conversation)
         .filter(Conversation.case_id == case_id)
@@ -241,6 +240,7 @@ def submit_followup_message(
 ) -> ApiResponse[CaseInteractionDTO]:
     _require_permission(actor, "cases:comment")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     conv, _msg = append_user_message(
         db,
         case=case,
@@ -305,6 +305,7 @@ def execute_agent_run(
 ) -> ApiResponse[CaseInteractionDTO]:
     _require_permission(actor, "cases:run_agent")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     conv = get_target_conversation(
         db,
         case_id=case.id,
@@ -344,7 +345,8 @@ def get_classification_history(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[ClassificationHistoryDTO]]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     rows = (
         db.query(ClassificationHistory)
         .filter(ClassificationHistory.case_id == case_id)
@@ -365,7 +367,8 @@ def get_case_evidence(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[EvidenceDTO]]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     rows = (
         db.query(Evidence)
         .filter(Evidence.case_id == case_id)
@@ -386,7 +389,8 @@ def get_case_runs(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[AgentRunDTO]]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     runs = (
         db.query(AgentRun)
         .filter(AgentRun.case_id == case_id)
@@ -408,7 +412,8 @@ def get_agent_run_detail(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[AgentRunDTO]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     run = (
         db.query(AgentRun)
         .filter(AgentRun.case_id == case_id, AgentRun.id == run_id)
@@ -430,7 +435,8 @@ def get_case_tool_executions(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[ToolExecutionDTO]]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     traces = (
         db.query(ToolExecutionRecord)
         .filter(ToolExecutionRecord.case_id == case_id)
@@ -451,7 +457,8 @@ def get_case_investigation(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[EngineeringInvestigationDTO | None]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     inv = (
         db.query(EngineeringInvestigation)
         .filter(EngineeringInvestigation.case_id == case_id)
@@ -473,8 +480,9 @@ def start_engineering_investigation(
     provider: LLMProvider = Depends(get_llm_provider),
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[CaseInteractionDTO]:
-    _require_permission(actor, "cases:run_agent")
+    _require_permission(actor, "cases:investigate")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     ws = get_or_create_workspace(db, case=case, settings=settings)
 
     inv = (
@@ -539,6 +547,7 @@ def decide_engineering_review(
 ) -> ApiResponse[EngineeringReviewDTO]:
     _require_permission(actor, "cases:approve_engineering")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     review = (
         db.query(EngineeringReview)
         .filter(EngineeringReview.id == review_id, EngineeringReview.case_id == case.id)
@@ -637,6 +646,7 @@ def toggle_workspace_fault_injection(
 ) -> ApiResponse[EngineeringWorkspaceDTO]:
     _require_permission(actor, "cases:approve_engineering")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     ws = get_or_create_workspace(db, case=case, settings=settings)
     ws.fault_injection_enabled = payload.enabled
     db.add(

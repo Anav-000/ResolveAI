@@ -26,6 +26,7 @@ from app.models import Base, Case, PRDVersion, ProductRequirement, RequirementDe
 from app.models.enums import CaseClassification, CaseStatus
 from app.schemas.product import StructuredPRDSchema
 from app.services.knowledge_seed import ensure_seed_data
+from tests.conftest import auth_headers
 
 
 def _valid_prd_payload(
@@ -134,7 +135,9 @@ def _build_client(
     app.dependency_overrides[get_db_engine] = lambda: engine
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_llm_provider] = lambda: provider
-    return TestClient(app)
+    client = TestClient(app)
+    client.headers.update(auth_headers(client))
+    return client
 
 
 def test_prd_schema_rejects_fabricated_proposed_target_in_baseline() -> None:
@@ -441,10 +444,16 @@ def test_stakeholder_conflict_blocking_rbac_and_approval_lifecycle(
 
     provider = DeterministicFakeProvider(handler=handler)
     with _build_client(test_engine, provider, tmp_path) as client:
+        ops_headers = auth_headers(client, "ops-manager@resolveai.local")
+        compliance_headers = auth_headers(client, "compliance-manager@resolveai.local")
+        viewer_headers = auth_headers(client, "viewer@resolveai.local")
+        eng_headers = auth_headers(client, "eng-lead@resolveai.local")
+        pm_headers = auth_headers(client, "pm-lead@resolveai.local")
+
         # 1. Stakeholder A (ops-manager) creates requirement
         c1 = client.post(
             "/api/v1/cases",
-            headers={"X-ResolveAI-Actor": "ops-manager@resolveai.local"},
+            headers=ops_headers,
             json={
                 "request_text": "All agents should be able to download customer collection reports.",
                 "run_agent": False,
@@ -454,7 +463,7 @@ def test_stakeholder_conflict_blocking_rbac_and_approval_lifecycle(
 
         start1 = client.post(
             f"/api/v1/cases/{case_id}/product/start",
-            headers={"X-ResolveAI-Actor": "ops-manager@resolveai.local"},
+            headers=ops_headers,
         )
         assert start1.status_code == 200
 
@@ -465,7 +474,7 @@ def test_stakeholder_conflict_blocking_rbac_and_approval_lifecycle(
         # 2. Stakeholder B (compliance-manager) introduces conflicting constraint
         msg_b = client.post(
             f"/api/v1/cases/{case_id}/messages",
-            headers={"X-ResolveAI-Actor": "compliance-manager@resolveai.local"},
+            headers=compliance_headers,
             json={"content": "Only managers should be allowed to download customer collection reports."},
         )
         assert msg_b.status_code == 200
@@ -495,19 +504,19 @@ def test_stakeholder_conflict_blocking_rbac_and_approval_lifecycle(
         # 4. RBAC enforcement: viewer & engineer cannot resolve conflicts or approve PRDs
         viewer_res = client.post(
             f"/api/v1/cases/{case_id}/conflicts/{conflict['id']}/resolve",
-            headers={"X-ResolveAI-Actor": "viewer@resolveai.local"},
+            headers=viewer_headers,
             json={"approved_resolution": "Manager-only download"},
         )
         assert viewer_res.status_code == 403
 
         eng_appr = client.post(
             f"/api/v1/cases/{case_id}/prd/versions/{v1_id}/decision",
-            headers={"X-ResolveAI-Actor": "eng-lead@resolveai.local"},
+            headers=eng_headers,
             json={"decision": "approved", "comments": "Engineer cannot approve PRD"},
         )
         assert eng_appr.status_code == 403
 
-        # Unknown actor rejected
+        # Spoofed X-ResolveAI-Actor header explicitly rejected
         bad_actor = client.post(
             f"/api/v1/cases/{case_id}/prd/versions/{v1_id}/decision",
             headers={"X-ResolveAI-Actor": "rogue@evil.local"},
@@ -518,7 +527,7 @@ def test_stakeholder_conflict_blocking_rbac_and_approval_lifecycle(
         # 5. Authorised PM resolves conflict -> supersedes decision cleanly
         res_ok = client.post(
             f"/api/v1/cases/{case_id}/conflicts/{conflict['id']}/resolve",
-            headers={"X-ResolveAI-Actor": "pm-lead@resolveai.local"},
+            headers=pm_headers,
             json={"approved_resolution": "Only managers may download customer collection reports."},
         )
         assert res_ok.status_code == 200

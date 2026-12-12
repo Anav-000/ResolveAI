@@ -14,14 +14,73 @@ function jsonResponse(data: unknown, status = 200) {
   );
 }
 
-describe("ResolveAI Phase 1 Frontend", () => {
+const PM_TEST_USER = {
+  id: "u-pm",
+  email: "pm-lead@resolveai.local",
+  display_name: "Product Lead (Demo)",
+  role: "product_manager",
+  permissions: [
+    "cases:read",
+    "cases:create",
+    "cases:comment",
+    "cases:run_agent",
+    "cases:approve_prd",
+    "cases:resolve_conflict",
+    "cases:approve_engineering",
+    "cases:investigate",
+    "tickets:assign",
+    "tickets:update",
+    "knowledge:read",
+    "knowledge:propose",
+    "knowledge:approve",
+    "followups:manage",
+    "followups:evaluate",
+    "resolution:request",
+    "resolution:validate",
+    "cases:reopen",
+  ],
+  is_demo_account: true,
+};
+
+function authenticateMockUser(user = PM_TEST_USER) {
+  window.sessionStorage.setItem("resolveai_access_token", "mock-jwt-token");
+  return user;
+}
+
+describe("ResolveAI Phase 1-4 Frontend", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    window.sessionStorage.clear();
   });
 
   it("displays live backend, database, and provider configuration status", async () => {
+    authenticateMockUser();
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
+      if (url.endsWith("/api/v1/observability/summary")) {
+        return jsonResponse({
+          total_cases: 5,
+          open_tickets: 2,
+          blocked_tickets: 0,
+          overdue_follow_ups: 1,
+          pending_follow_ups: 1,
+          open_conflicts: 0,
+          pending_approvals: 0,
+          disputed_knowledge: 0,
+          proposed_knowledge: 0,
+          agent_runs_total: 8,
+          agent_runs_completed: 7,
+          agent_runs_failed: 1,
+          total_tokens_consumed: 24500,
+          avg_provider_latency_ms: 420.5,
+          tool_executions_total: 18,
+          patches_passed: 2,
+          patches_failed: 1,
+        });
+      }
       if (url.endsWith("/api/v1/health/live")) {
         return jsonResponse({
           status: "alive",
@@ -70,7 +129,14 @@ describe("ResolveAI Phase 1 Frontend", () => {
   });
 
   it("renders error alert when backend is unreachable and labels unimplemented modules", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Connection refused"));
+    authenticateMockUser();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
+      throw new Error("Connection refused");
+    });
 
     render(<App />);
 
@@ -78,17 +144,18 @@ describe("ResolveAI Phase 1 Frontend", () => {
       expect(screen.getByRole("alert")).toHaveTextContent("Connection refused");
     });
 
-    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
-    fireEvent.click(within(nav).getByRole("button", { name: /Knowledge & Follow-ups/i }));
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
+    fireEvent.click(within(nav).getByRole("button", { name: /Evaluations/i }));
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Not Yet Implemented — Scheduled for Phase 4/i)
+        screen.getByText(/Not Yet Implemented — Scheduled for Phase 6/i)
       ).toBeInTheDocument();
     });
   });
 
   it("creates a case in AI Workspace, renders conversation, classification, and tool trace", async () => {
+    authenticateMockUser();
     const sampleCase = {
       id: "case-1",
       reference_code: "RAI-0003",
@@ -218,6 +285,9 @@ describe("ResolveAI Phase 1 Frontend", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
       if (url.endsWith("/api/v1/health/live")) {
         return jsonResponse({
           status: "alive",
@@ -271,7 +341,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
 
     render(<App />);
 
-    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
     fireEvent.click(within(nav).getByRole("button", { name: /AI Workspace/i }));
 
     const textarea = screen.getByLabelText(/Describe the problem or request/i);
@@ -298,6 +368,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
   });
 
   it("displays provider error banner and retry button when run fails", async () => {
+    authenticateMockUser();
     const failedCase = {
       id: "case-err",
       reference_code: "RAI-0004",
@@ -324,6 +395,9 @@ describe("ResolveAI Phase 1 Frontend", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
       if (url.endsWith("/api/v1/health/live")) {
         return jsonResponse({
           status: "alive",
@@ -448,7 +522,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
 
     render(<App />);
 
-    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
     fireEvent.click(within(nav).getByRole("button", { name: /AI Workspace/i }));
 
     fireEvent.change(screen.getByLabelText(/Describe the problem or request/i), {
@@ -463,6 +537,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
   });
 
   it("renders engineering patches, failed tests, rollback, escalation, and sandbox page", async () => {
+    authenticateMockUser();
     const escalatedCase = {
       id: "case-eng",
       reference_code: "RAI-0009",
@@ -610,6 +685,9 @@ describe("ResolveAI Phase 1 Frontend", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
       if (url.endsWith("/api/v1/health/live")) {
         return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
       }
@@ -678,7 +756,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
     });
 
     render(<App />);
-    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
 
     // Open Cases -> Open escalated case -> verify patch, rollback, test failure, escalation
     fireEvent.click(within(nav).getByRole("button", { name: /^Cases/i }));
@@ -702,6 +780,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
   });
 
   it("renders Phase 3 PRD versions, resolves stakeholder conflict, approves PRD, and lists tickets", async () => {
+    authenticateMockUser();
     let conflictResolved = false;
     let prdApproved = false;
 
@@ -931,6 +1010,9 @@ describe("ResolveAI Phase 1 Frontend", () => {
 
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
       if (url.endsWith("/api/v1/health/live")) {
         return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
       }
@@ -1021,7 +1103,7 @@ describe("ResolveAI Phase 1 Frontend", () => {
     });
 
     render(<App />);
-    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
 
     // Open Cases -> Open Product Case
     fireEvent.click(within(nav).getByRole("button", { name: /^Cases/i }));
@@ -1064,6 +1146,243 @@ describe("ResolveAI Phase 1 Frontend", () => {
     await waitFor(() => {
       expect(screen.getByText("ENG-RAI-0010-01")).toBeInTheDocument();
       expect(screen.getByText("Implement role-gated CSV export endpoint")).toBeInTheDocument();
+    });
+  });
+
+  it("gates unauthenticated users behind LoginPage and authenticates via demo login endpoint", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/demo-accounts")) {
+        return jsonResponse({
+          demo_auth_enabled: true,
+          accounts: [
+            {
+              email: "ops-manager@resolveai.local",
+              display_name: "Operations Manager (Demo)",
+              role: "ops_stakeholder",
+              password_hint: "ResolveAI!Demo2026",
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/v1/auth/login") && init?.method === "POST") {
+        return jsonResponse({
+          access_token: "signed-jwt-ops",
+          token_type: "bearer",
+          expires_at: "2026-12-13T00:00:00Z",
+          user: {
+            ...PM_TEST_USER,
+            email: "ops-manager@resolveai.local",
+            display_name: "Operations Manager (Demo)",
+            role: "ops_stakeholder",
+          },
+        });
+      }
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "test",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+
+    await waitFor(() => {
+      expect(screen.getByText("Sign in to ResolveAI")).toBeInTheDocument();
+      expect(screen.getByText("Operations Manager (Demo)")).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByText("Operations Manager (Demo)"));
+
+    await waitFor(() => {
+      expect(screen.getByText(/ops-manager@resolveai\.local • ops_stakeholder/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders permission-aware Follow-ups, Knowledge versions, and Audit observability pages", async () => {
+    const viewerUser = {
+      ...PM_TEST_USER,
+      email: "viewer@resolveai.local",
+      display_name: "Audit Viewer (Demo)",
+      role: "viewer",
+      permissions: ["cases:read", "knowledge:read", "audit:read", "observability:read"],
+    };
+    authenticateMockUser(viewerUser);
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(viewerUser);
+      }
+      if (url.endsWith("/api/v1/followups")) {
+        return jsonResponse([
+          {
+            id: "fu-1",
+            case_id: "case-1",
+            ticket_id: null,
+            responsible_identity: "ops-manager@resolveai.local",
+            reason: "Validate export acceptance criteria",
+            follow_up_type: "resolution_validation",
+            due_at: "2026-12-10T00:00:00Z",
+            status: "reminded",
+            reminder_count: 1,
+            escalation_threshold: 3,
+            last_notified_at: "2026-12-11T00:00:00Z",
+            resolution_notes: null,
+            acknowledged_at: null,
+            resolved_at: null,
+            created_by_identity: "system",
+            created_at: "2026-12-09T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          },
+        ]);
+      }
+      if (url.includes("/api/v1/notifications")) {
+        return jsonResponse([]);
+      }
+      if (url.includes("/api/v1/knowledge/kb-1")) {
+        return jsonResponse({
+          record: {
+            id: "kb-1",
+            slug: "outbound-calling-hours-policy",
+            title: "Outbound Calling Policy",
+            category: "business_policy",
+            content: "Calls allowed 08:00-19:00 local time.",
+            source_provenance: "policy_manual_v1",
+            is_sample_sandbox: true,
+            version: 1,
+            status: "disputed",
+            verification_status: "disputed",
+            conflict_notes: "Requested exception under review",
+            tags: ["calling"],
+            created_at: "2026-12-09T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          },
+          versions: [
+            {
+              id: "kv-1",
+              knowledge_record_id: "kb-1",
+              version_number: 1,
+              content: "Calls allowed 08:00-19:00 local time.",
+              source_provenance: "policy_manual_v1",
+              author_identity: "system",
+              effective_date: "2026-12-09T00:00:00Z",
+              verification_status: "disputed",
+              previous_version_id: null,
+              status: "disputed",
+              change_reason: "Initial seed",
+              created_at: "2026-12-09T00:00:00Z",
+            },
+          ],
+        });
+      }
+      if (url.includes("/api/v1/knowledge")) {
+        return jsonResponse([
+          {
+            id: "kb-1",
+            slug: "outbound-calling-hours-policy",
+            title: "Outbound Calling Policy",
+            category: "business_policy",
+            content: "Calls allowed 08:00-19:00 local time.",
+            source_provenance: "policy_manual_v1",
+            is_sample_sandbox: true,
+            version: 1,
+            status: "disputed",
+            verification_status: "disputed",
+            conflict_notes: "Requested exception under review",
+            tags: ["calling"],
+            created_at: "2026-12-09T00:00:00Z",
+            updated_at: "2026-12-11T00:00:00Z",
+          },
+        ]);
+      }
+      if (url.includes("/api/v1/audit-events")) {
+        return jsonResponse([
+          {
+            id: "aud-1",
+            action: "auth.login_success",
+            entity_type: "auth",
+            entity_id: "u-viewer",
+            actor_identity: "viewer@resolveai.local",
+            previous_state: null,
+            new_state: "authenticated",
+            agent_run_id: null,
+            details: { role: "viewer" },
+            request_id: "req-1",
+            created_at: "2026-12-12T00:00:00Z",
+          },
+        ]);
+      }
+      if (url.endsWith("/api/v1/observability/summary")) {
+        return jsonResponse({
+          total_cases: 3,
+          open_tickets: 1,
+          blocked_tickets: 0,
+          overdue_follow_ups: 1,
+          pending_follow_ups: 1,
+          open_conflicts: 0,
+          pending_approvals: 0,
+          disputed_knowledge: 1,
+          proposed_knowledge: 0,
+          agent_runs_total: 4,
+          agent_runs_completed: 4,
+          agent_runs_failed: 0,
+          total_tokens_consumed: 12000,
+          avg_provider_latency_ms: 350.0,
+          tool_executions_total: 9,
+          patches_passed: 1,
+          patches_failed: 0,
+        });
+      }
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "test",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
+
+    // Viewer opens Follow-ups -> Evaluate Due Follow-ups is NOT shown (permission-aware UI)
+    fireEvent.click(within(nav).getByRole("button", { name: /Follow-ups/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Validate export acceptance criteria")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Evaluate Due Follow-ups/i })).not.toBeInTheDocument();
+    });
+
+    // Viewer opens Knowledge Base -> inspects immutable versions, resolution buttons hidden
+    fireEvent.click(within(nav).getByRole("button", { name: /Knowledge Base/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Outbound Calling Policy")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByText("Outbound Calling Policy"));
+    await waitFor(() => {
+      expect(screen.getByText(/Immutable Version History/i)).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /Confirm Current Active/i })).not.toBeInTheDocument();
+    });
+
+    // Audit & Observability renders real summary and audit event
+    fireEvent.click(within(nav).getByRole("button", { name: /Audit/i }));
+    await waitFor(() => {
+      expect(screen.getByText("auth.login_success")).toBeInTheDocument();
+      expect(screen.getByText(/12,000 tok/i)).toBeInTheDocument();
     });
   });
 });

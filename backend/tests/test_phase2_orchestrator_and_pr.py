@@ -23,6 +23,7 @@ from app.main import create_app
 from app.models import Base, Case, ClassificationHistory, EngineeringReview, EscalationRecord
 from app.models.enums import CaseClassification, CaseStatus
 from app.services.knowledge_seed import ensure_seed_data
+from tests.conftest import auth_headers
 
 
 def _build_client(
@@ -32,6 +33,8 @@ def _build_client(
     **overrides: Any,
 ) -> TestClient:
     TestingSession = sessionmaker(bind=engine, autocommit=False, autoflush=False)
+    with TestingSession() as s:
+        ensure_seed_data(s)
 
     def _override_db():
         db = TestingSession()
@@ -57,7 +60,9 @@ def _build_client(
     app.dependency_overrides[get_db_engine] = lambda: engine
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_llm_provider] = lambda: provider
-    return TestClient(app)
+    client = TestClient(app)
+    client.headers.update(auth_headers(client))
+    return client
 
 
 def test_pr_blocked_for_failed_tests_and_unapproved_review_and_missing_github_config(

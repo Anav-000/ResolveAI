@@ -148,7 +148,7 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - User messages and prior case state are committed BEFORE invoking the LLM. If a provider error occurs, the failed `AgentRun` is recorded, user data remains intact, and `POST /api/v1/cases/{case_id}/runs` enables clean retry/recovery.
 
 ### Temporary Authentication Limitation
-- Full user authentication and session RBAC are scheduled for Phase 4. In Phase 1–2, `get_trusted_actor()` resolves identity and permissions from server configuration (`DEV_USER_EMAIL`, `DEV_USER_ROLE`) and ignores client-supplied role claims.
+- Replaced in Phase 4 by genuine server-validated authentication (`POST /api/v1/auth/login`, `/auth/me`, `/auth/logout`, `/auth/demo-accounts`). Legacy `X-ResolveAI-Actor` headers are explicitly rejected with `403 SPOOFED_ACTOR_REJECTED`.
 
 ---
 
@@ -182,8 +182,27 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - `EngineeringTicket` (`engineering_tickets`): idempotent actionable implementation tasks (`UniqueConstraint("prd_version_id", "idempotency_hash")`) generated strictly from human-approved, conflict-free PRD versions and assigned initially to `unassigned_engineering_queue`.
 
 ### Product Tools, Multi-Stakeholder Identity & Workflow Gates
-- `ToolRegistry` exposes 10 permission-checked Phase 3 tools when a case is in `PRODUCT_TOOL_STATUSES`: `retrieve_product_context`, `retrieve_existing_capabilities`, `record_requirement_decision`, `generate_prd`, `revise_prd`, `detect_requirement_conflict`, `record_requirement_conflict`, `propose_conflict_resolution`, `request_prd_approval`, and `generate_engineering_tickets` (plus `request_clarification`).
-- `resolve_actor_from_header()` validates an optional `X-ResolveAI-Actor` email header strictly against server-side active `users` + `roles` records (`UNAUTHORISED_ACTOR` on unknown/inactive accounts; never accepts role claims from request bodies).
-- Server-side gates block PRD approval (`409 UNRESOLVED_REQUIREMENT_CONFLICT` / `409 UNRESOLVED_MATERIAL_GAPS` / `409 STALE_PRD_VERSION` / `409 STALE_REQUIREMENT_VERSION` / `403 FORBIDDEN`) and block ticket generation before approval (`403 PRD_APPROVAL_REQUIRED`). The LLM cannot set `prd_approved`, `tickets_created`, or `resolved`.
+- `ToolRegistry` exposes 10 permission-checked Phase 3 tools when a case is in `PRODUCT_TOOL_STATUSES` and blocks duplicate `generate_prd` / back-to-back `revise_prd` calls inside the same `agent_run_id`.
+- `authenticate_bearer_actor()` validates signed HS256 JWT Bearer tokens against persisted active `users`, `roles`, and non-revoked `auth_sessions` records, and `enforce_case_access()` isolates `visibility="restricted"` cases (preventing IDOR across list, detail, investigation, product, ticket, and resolution routes).
+
+---
+
+## 8. Phase 4 Security, Ownership, Follow-ups, Knowledge Versioning & Continuous Learning
+
+### Authentication, Sessions & RBAC
+- Passwords are hashed using per-user cryptographic salt `scrypt` (`app/core/security.py`) and verified in constant time (`hmac.compare_digest`).
+- `POST /api/v1/auth/login` verifies credentials, creates an `AuthSession` (`jti`, `expires_at`), and returns a signed HS256 JWT (`401` on invalid credentials, inactive accounts, expired tokens, or revoked tokens).
+- `GET /api/v1/auth/demo-accounts` exposes synthetic non-admin demo accounts (`ops-manager`, `compliance-manager`, `pm-lead`, `eng-lead`, `viewer`) strictly when `DEMO_AUTH_ENABLED=true` and `ENVIRONMENT != "production"`, authenticating through the same real `/api/v1/auth/login` flow.
+
+### Ticket Lifecycle, Follow-ups & Resolution Validation
+- `EngineeringTicket` (`engineering_tickets`) tracks `owner_identity`, `assignee_id` (verified active internal `User`), `due_at`, `blocked_by_ticket_ids_json`, `progress_notes_json`, `completion_evidence`, and immutable `TicketStatusHistory` transitions (`open -> assigned -> in_progress -> blocked/in_review -> completed -> reopened`). Completion is blocked (`409 UNRESOLVED_TICKET_DEPENDENCY` / `422 COMPLETION_EVIDENCE_REQUIRED`) unless dependencies are completed/cancelled and evidence is provided.
+- `FollowUp` & `InAppNotification` (`UniqueConstraint("dedup_key")`) power deterministic follow-up evaluation (`evaluate_due_follow_ups(as_of=...)`) and a FastAPI `lifespan` async background loop (`ENABLE_BACKGROUND_FOLLOWUP_WORKER=true`), capping reminders at `escalation_threshold` and preventing duplicate alerts across restarts.
+- `ResolutionValidation` enforces a human validation gate (`AWAITING_RESOLUTION_VALIDATION -> RESOLVED`) before closure and preserves all history on `REOPENED`.
+
+### Immutable Knowledge Versioning, Continuous Learning & Audit Telemetry
+- `KnowledgeVersion` stores immutable knowledge revisions (`active`, `proposed`, `superseded`, `disputed`, `outdated`). Non-approvers cannot overwrite active business policies; proposals remain `proposed` until an authorised approver (`knowledge:approve`) resolves contradictions or activates versions.
+- Human-accepted resolution validation extracts a structured summary (`problem`, `root_cause`, `outcome`, `evidence`) into `KnowledgeRecord` + `KnowledgeVersion` (`proposed` by default, or `active` when explicitly published by an authorised approver) so subsequent cases retrieve verified resolutions via provenance-aware `search_knowledge`.
+- `ToolRegistry` registers 42 total tools (adding 10 Phase 4 tools for ticket context/assignment/progress/blockers, follow-up scheduling, resolution validation requests, and knowledge versioning/contradictions/learning).
+- `AuditEvent` records actor identity, prior/new state, and secret-redacted details; `GET /api/v1/observability/summary` computes real DB-derived metrics across runs, tokens, latency, conflicts, approvals, patches, tickets, and follow-ups.
 
 

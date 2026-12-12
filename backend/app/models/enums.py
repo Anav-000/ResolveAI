@@ -39,10 +39,44 @@ class CaseStatus(str, Enum):
     PRD_APPROVED = "prd_approved"
     TICKETS_CREATED = "tickets_created"
     CHANGES_REQUESTED = "changes_requested"
+    AWAITING_RESOLUTION_VALIDATION = "awaiting_resolution_validation"
     BLOCKED = "blocked"
     ESCALATED = "escalated"
     RESOLVED = "resolved"
     REOPENED = "reopened"
+
+
+class TicketStatus(str, Enum):
+    """Validated engineering ticket lifecycle statuses."""
+
+    OPEN = "open"
+    ASSIGNED = "assigned"
+    IN_PROGRESS = "in_progress"
+    BLOCKED = "blocked"
+    IN_REVIEW = "in_review"
+    COMPLETED = "completed"
+    CANCELLED = "cancelled"
+    REOPENED = "reopened"
+
+
+class FollowUpStatus(str, Enum):
+    """Lifecycle status of persistent ownership follow-ups."""
+
+    PENDING = "pending"
+    REMINDED = "reminded"
+    ACKNOWLEDGED = "acknowledged"
+    RESOLVED = "resolved"
+    ESCALATED = "escalated"
+
+
+class KnowledgeStatus(str, Enum):
+    """Lifecycle status of a knowledge record or version."""
+
+    ACTIVE = "active"
+    OUTDATED = "outdated"
+    SUPERSEDED = "superseded"
+    DISPUTED = "disputed"
+    PROPOSED = "proposed"
 
 
 class CasePriority(str, Enum):
@@ -103,12 +137,6 @@ class KnowledgeCategory(str, Enum):
     BUSINESS_POLICY = "business_policy"
     PRODUCT_DOC = "product_doc"
     HISTORICAL_CASE = "historical_case"
+    APPROVED_PRD = "approved_prd"
     HUMAN_FEEDBACK = "human_feedback"
-
-
-class KnowledgeStatus(str, Enum):
-    """Lifecycle status of a knowledge record."""
-
-    ACTIVE = "active"
-    OUTDATED = "outdated"
-    SUPERSEDED = "superseded"
+    OPERATIONAL_DECISION = "operational_decision"

@@ -10,22 +10,27 @@ import type {
   ProviderStatusData,
 } from "../types/api";
 
-const ACTOR_STORAGE_KEY = "resolveai_active_actor";
+const AUTH_TOKEN_STORAGE_KEY = "resolveai_access_token";
+let unauthorizedHandler: (() => void) | null = null;
 
-export function getActiveActorEmail(): string | null {
+export function setUnauthorizedHandler(handler: (() => void) | null): void {
+  unauthorizedHandler = handler;
+}
+
+export function getAuthToken(): string | null {
   try {
-    return window.sessionStorage.getItem(ACTOR_STORAGE_KEY);
+    return window.sessionStorage.getItem(AUTH_TOKEN_STORAGE_KEY);
   } catch {
     return null;
   }
 }
 
-export function setActiveActorEmail(email: string | null): void {
+export function setAuthToken(token: string | null): void {
   try {
-    if (email && email.trim()) {
-      window.sessionStorage.setItem(ACTOR_STORAGE_KEY, email.trim());
+    if (token && token.trim()) {
+      window.sessionStorage.setItem(AUTH_TOKEN_STORAGE_KEY, token.trim());
     } else {
-      window.sessionStorage.removeItem(ACTOR_STORAGE_KEY);
+      window.sessionStorage.removeItem(AUTH_TOKEN_STORAGE_KEY);
     }
   } catch {
     // Ignore storage unavailability in non-browser test runners
@@ -37,16 +42,21 @@ export async function requestApi<T>(
   options?: RequestInit
 ): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
-  const activeActor = getActiveActorEmail();
+  const token = getAuthToken();
   const response = await fetch(url, {
     ...options,
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
-      ...(activeActor ? { "X-ResolveAI-Actor": activeActor } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options?.headers ?? {}),
     },
   });
+
+  if (response.status === 401 && unauthorizedHandler && !path.startsWith("/api/v1/auth/login")) {
+    setAuthToken(null);
+    unauthorizedHandler();
+  }
 
   const payload = (await response.json()) as ApiEnvelope<T>;
   if (!response.ok || payload.status === "error" || payload.data === null) {
@@ -81,6 +91,7 @@ export async function createCase(payload: {
   request_text: string;
   title?: string;
   run_agent?: boolean;
+  visibility?: "team" | "restricted";
 }): Promise<CaseInteractionData> {
   return requestApi<CaseInteractionData>("/api/v1/cases", {
     method: "POST",

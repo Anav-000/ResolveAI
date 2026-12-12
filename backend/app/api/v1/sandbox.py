@@ -13,6 +13,9 @@ _REPO_ROOT = Path(__file__).resolve().parents[4]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from app.api.v1.auth import get_authenticated_actor
+from app.api.v1.cases import _require_permission
+from app.core.identity import ActorContext
 from app.schemas.common import ApiResponse, success_response
 from sandbox.collection_app.config import get_sandbox_config
 from sandbox.collection_app.database import create_sandbox_engine, init_and_seed_sandbox
@@ -46,7 +49,10 @@ def _get_sandbox_db() -> Generator[Session, None, None]:
 
 
 @router.get("/health", response_model=ApiResponse[dict[str, Any]])
-def get_sandbox_health() -> ApiResponse[dict[str, Any]]:
+def get_sandbox_health(
+    actor: ActorContext = Depends(get_authenticated_actor),
+) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "cases:read")
     cfg = get_sandbox_config()
     if not cfg.db_path.exists():
         init_and_seed_sandbox(reset=False)
@@ -66,7 +72,9 @@ def get_sandbox_health() -> ApiResponse[dict[str, Any]]:
 def get_sandbox_dashboard(
     date: str | None = Query(default=None),
     db: Session = Depends(_get_sandbox_db),
+    actor: ActorContext = Depends(get_authenticated_actor),
 ) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "cases:read")
     cfg = get_sandbox_config()
     return success_response(get_dashboard_summary(db, target_date=date, log_path=cfg.log_path))
 
@@ -77,7 +85,9 @@ def get_sandbox_payments(
     payment_status: str | None = Query(default=None, alias="status"),
     method: str | None = Query(default=None),
     db: Session = Depends(_get_sandbox_db),
+    actor: ActorContext = Depends(get_authenticated_actor),
 ) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "cases:read")
     cfg = get_sandbox_config()
     items = list_payment_records(
         db,
@@ -92,7 +102,9 @@ def get_sandbox_payments(
 @router.post("/calling/eligibility", response_model=ApiResponse[dict[str, Any]])
 def post_sandbox_calling_eligibility(
     payload: SandboxCallingCheckRequest,
+    actor: ActorContext = Depends(get_authenticated_actor),
 ) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "cases:read")
     cfg = get_sandbox_config()
     try:
         res = check_calling_eligibility(
@@ -113,7 +125,9 @@ def get_sandbox_report(
     date: str | None = Query(default=None),
     include_pii: bool = Query(default=False),
     db: Session = Depends(_get_sandbox_db),
+    actor: ActorContext = Depends(get_authenticated_actor),
 ) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "cases:read")
     cfg = get_sandbox_config()
     try:
         data = generate_collection_report(
@@ -133,13 +147,18 @@ def get_sandbox_logs_endpoint(
     level: str | None = Query(default=None),
     component: str | None = Query(default=None),
     limit: int = Query(default=30, ge=1, le=100),
+    actor: ActorContext = Depends(get_authenticated_actor),
 ) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "cases:read")
     cfg = get_sandbox_config()
     entries = read_sandbox_logs(cfg.log_path, level=level, component=component, limit=limit)
     return success_response({"count": len(entries), "entries": entries})
 
 
 @router.post("/reset", response_model=ApiResponse[dict[str, Any]])
-def post_sandbox_reset() -> ApiResponse[dict[str, Any]]:
+def post_sandbox_reset(
+    actor: ActorContext = Depends(get_authenticated_actor),
+) -> ApiResponse[dict[str, Any]]:
+    _require_permission(actor, "sandbox:reset")
     result = init_and_seed_sandbox(reset=True)
     return success_response({"status": "reset_complete", **result})

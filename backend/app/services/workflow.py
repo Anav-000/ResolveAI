@@ -47,6 +47,7 @@ ACTIVE_TRIAGE_AND_ENG_TARGETS: frozenset[CaseStatus] = frozenset(
         CaseStatus.RETRYING,
         CaseStatus.AWAITING_ENGINEERING_REVIEW,
         CaseStatus.PR_CREATED,
+        CaseStatus.AWAITING_RESOLUTION_VALIDATION,
         CaseStatus.PRODUCT_DISCOVERY,
         CaseStatus.PRD_DRAFTED,
         CaseStatus.REQUIREMENT_CONFLICT,
@@ -77,6 +78,7 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
         {
             CaseStatus.AWAITING_ENGINEERING_REVIEW,
             CaseStatus.PR_CREATED,
+            CaseStatus.AWAITING_RESOLUTION_VALIDATION,
             CaseStatus.INVESTIGATING,
             CaseStatus.ESCALATED,
             CaseStatus.RESOLVED,
@@ -87,6 +89,7 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
         {
             CaseStatus.PR_CREATED,
             CaseStatus.AWAITING_ENGINEERING_REVIEW,
+            CaseStatus.AWAITING_RESOLUTION_VALIDATION,
             CaseStatus.RESOLVED,
             CaseStatus.REOPENED,
             CaseStatus.ESCALATED,
@@ -116,9 +119,20 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
             CaseStatus.PRD_DRAFTED,
             CaseStatus.REQUIREMENT_CONFLICT,
             CaseStatus.CHANGES_REQUESTED,
+            CaseStatus.AWAITING_RESOLUTION_VALIDATION,
             CaseStatus.GATHERING_CONTEXT,
             CaseStatus.RESOLVED,
             CaseStatus.REOPENED,
+        }
+    ),
+    CaseStatus.AWAITING_RESOLUTION_VALIDATION: frozenset(
+        {
+            CaseStatus.AWAITING_RESOLUTION_VALIDATION,
+            CaseStatus.RESOLVED,
+            CaseStatus.REOPENED,
+            CaseStatus.INVESTIGATING,
+            CaseStatus.PRODUCT_DISCOVERY,
+            CaseStatus.ESCALATED,
         }
     ),
     CaseStatus.BLOCKED: frozenset(
@@ -207,3 +221,30 @@ def target_ready_status_for_classification(classification: str) -> CaseStatus:
     if cls in (CaseClassification.CONFIGURATION_OPERATIONAL, CaseClassification.DUPLICATE):
         return CaseStatus.AWAITING_HUMAN_REVIEW
     return CaseStatus.GATHERING_CONTEXT
+
+
+ALLOWED_TICKET_TRANSITIONS: dict[str, frozenset[str]] = {
+    "open": frozenset({"open", "assigned", "in_progress", "blocked", "in_review", "cancelled"}),
+    "ready": frozenset({"ready", "open", "assigned", "in_progress", "blocked", "in_review", "cancelled"}),
+    "assigned": frozenset({"assigned", "in_progress", "blocked", "in_review", "completed", "cancelled"}),
+    "in_progress": frozenset({"in_progress", "blocked", "in_review", "completed", "cancelled"}),
+    "blocked": frozenset({"blocked", "assigned", "in_progress", "cancelled"}),
+    "in_review": frozenset({"in_review", "completed", "in_progress", "blocked", "cancelled"}),
+    "completed": frozenset({"completed", "reopened"}),
+    "cancelled": frozenset({"cancelled", "reopened"}),
+    "reopened": frozenset({"reopened", "assigned", "in_progress", "blocked", "cancelled"}),
+}
+
+
+def validate_ticket_transition(current_status: str, target_status: str) -> str:
+    """Validate and return normalized target ticket status."""
+    cur = (current_status or "open").strip().lower()
+    tgt = (target_status or "").strip().lower()
+    if cur == "ready":
+        cur = "open"
+    if tgt not in ALLOWED_TICKET_TRANSITIONS:
+        raise InvalidStateTransitionError(current_status, target_status, "Unknown ticket status")
+    allowed = ALLOWED_TICKET_TRANSITIONS.get(cur, frozenset())
+    if tgt not in allowed:
+        raise InvalidStateTransitionError(current_status, target_status, "Disallowed ticket lifecycle transition")
+    return tgt

@@ -57,3 +57,12 @@
   3. Engineering tickets enforce `UniqueConstraint("prd_version_id", "idempotency_hash")` and require `approval_status == "approved"` plus zero unresolved material conflicts before creation.
 - **Rejected**: Accepting client-specified role fields in JSON bodies, mutating existing `PRDVersion` content in place, or allowing the LLM to approve PRDs or overwrite agreed `RequirementDecision` records.
 
+## ADR-011: Stdlib Scrypt + HS256 JWT Sessions, Deduped Follow-up Worker, and Reviewed Continuous Learning
+- **Status**: Accepted (Phase 4)
+- **Context**: Phase 4 requires genuine authentication/RBAC (replacing `X-ResolveAI-Actor`), IDOR protection, scheduled follow-ups without duplicate spam or external email dependencies, and non-hallucinatory continuous learning.
+- **Selected Approach**:
+  1. Use Python stdlib `hashlib.scrypt` + signed HS256 JWT tokens (`app/core/security.py`) backed by persisted `AuthSession` (`jti` revocation on `/auth/logout`) and active `User`/`Role` lookup, avoiding fragile external auth dependency bloat while rejecting spoofed `X-ResolveAI-Actor` headers (`403`) and missing/expired/revoked tokens (`401`).
+  2. Support deterministic clock evaluation (`POST /api/v1/followups/evaluate` with optional `as_of`) plus an in-process async lifespan worker, using `InAppNotification.dedup_key` uniqueness and bounded `escalation_threshold` to eliminate duplicate alerts across restarts.
+  3. Extract validated case resolutions into `KnowledgeRecord` + `KnowledgeVersion` (`status="proposed"`, requiring `"knowledge:approve"` for activation) rather than claiming fine-tuning or silently rewriting active policies.
+- **Rejected**: Keeping `X-ResolveAI-Actor` header trust in production code, adding external Redis/Celery brokers for MVP follow-ups, or allowing autonomous agents to self-approve PRDs, resolutions, or policy mutations.
+

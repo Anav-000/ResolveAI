@@ -4,7 +4,12 @@ import { NAV_ITEMS } from "../components/navItems";
 import { ConnectivityPanel } from "../features/health/ConnectivityPanel";
 import type { SystemHealthState } from "../hooks/useSystemHealth";
 import { fetchProviderStatus } from "../services/casesApi";
-import type { NavSectionId, ProviderStatusData } from "../types/api";
+import { fetchObservabilitySummary } from "../services/governanceApi";
+import type {
+  NavSectionId,
+  ObservabilitySummaryData,
+  ProviderStatusData,
+} from "../types/api";
 
 interface OverviewPageProps {
   health: SystemHealthState;
@@ -13,6 +18,7 @@ interface OverviewPageProps {
 
 export function OverviewPage({ health, onNavigate }: OverviewPageProps) {
   const [providerStatus, setProviderStatus] = useState<ProviderStatusData | null>(null);
+  const [obsSummary, setObsSummary] = useState<ObservabilitySummaryData | null>(null);
   const plannedModules = NAV_ITEMS.filter((item) => !item.implemented);
   const implementedModules = NAV_ITEMS.filter(
     (item) => item.implemented && item.id !== "overview"
@@ -27,6 +33,13 @@ export function OverviewPage({ health, onNavigate }: OverviewPageProps) {
       .catch(() => {
         if (active) setProviderStatus(null);
       });
+    fetchObservabilitySummary()
+      .then((res) => {
+        if (active) setObsSummary(res);
+      })
+      .catch(() => {
+        if (active) setObsSummary(null);
+      });
     return () => {
       active = false;
     };
@@ -35,6 +48,45 @@ export function OverviewPage({ health, onNavigate }: OverviewPageProps) {
   return (
     <div className="space-y-6">
       <ConnectivityPanel health={health} />
+
+      {obsSummary && obsSummary.total_cases !== undefined && (
+        <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
+            <p className="text-slate-400">Persisted Cases</p>
+            <p className="mt-1 text-lg font-semibold text-slate-100">{obsSummary.total_cases}</p>
+            <p className="text-[11px] text-slate-400">
+              {obsSummary.open_conflicts ?? 0} open conflicts • {obsSummary.pending_approvals ?? 0} pending approvals
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
+            <p className="text-slate-400">Tickets &amp; Follow-ups</p>
+            <p className="mt-1 text-lg font-semibold text-slate-100">
+              {obsSummary.open_tickets ?? 0} tickets
+            </p>
+            <p className="text-[11px] text-slate-400">
+              {obsSummary.pending_follow_ups ?? 0} follow-ups ({obsSummary.overdue_follow_ups ?? 0} overdue)
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
+            <p className="text-slate-400">AI Runs &amp; Tokens</p>
+            <p className="mt-1 text-lg font-semibold text-slate-100">
+              {obsSummary.agent_runs_completed ?? 0} / {obsSummary.agent_runs_total ?? 0} runs
+            </p>
+            <p className="text-[11px] text-slate-400">
+              {(obsSummary.total_tokens_consumed ?? 0).toLocaleString()} tokens
+            </p>
+          </div>
+          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
+            <p className="text-slate-400">Knowledge Governance</p>
+            <p className="mt-1 text-lg font-semibold text-slate-100">
+              {obsSummary.disputed_knowledge ?? 0} disputed
+            </p>
+            <p className="text-[11px] text-slate-400">
+              {obsSummary.proposed_knowledge ?? 0} proposed review(s)
+            </p>
+          </div>
+        </section>
+      )}
 
       {providerStatus && (
         <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">

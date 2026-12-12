@@ -59,6 +59,14 @@ class Settings(BaseSettings):
     dev_user_name: str = Field(default="Product Lead (Dev)")
     dev_user_role: str = Field(default="product_manager")
 
+    # Phase 4 Authentication, Session Security & Background Follow-up Worker
+    auth_secret_key: str = Field(default="dev-only-resolveai-hmac-key-change-in-prod-32b")
+    auth_token_expire_minutes: int = Field(default=480, ge=1, le=10080)
+    demo_auth_enabled: bool = Field(default=True)
+    demo_account_password: str = Field(default="ResolveAI!Demo2026")
+    enable_background_followup_worker: bool = Field(default=True)
+    followup_worker_interval_seconds: float = Field(default=60.0, ge=5.0, le=3600.0)
+
     # Phase 2 Engineering Sandbox & Isolation Settings
     sandbox_workspaces_dir: str = Field(default="./workspaces")
     sandbox_max_file_bytes: int = Field(default=65536, ge=1024, le=1048576)

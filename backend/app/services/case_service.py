@@ -102,6 +102,7 @@ def create_case_with_initial_message(
     request_text: str,
     title: str | None,
     actor: ActorContext,
+    visibility: str = "team",
     request_id: str | None = None,
 ) -> tuple[Case, Conversation, Message]:
     """Persist a new Case, initial Conversation, initial user Message, and USER_REPORT Evidence."""
@@ -111,6 +112,8 @@ def create_case_with_initial_message(
         title=(title.strip() if title else _derive_title(request_text)),
         original_request=request_text.strip(),
         requester_identity=actor.identity,
+        owner_identity=actor.identity,
+        visibility=visibility if visibility in ("team", "restricted") else "team",
         current_classification=CaseClassification.UNCLASSIFIED.value,
         classification_provisional=True,
         status=CaseStatus.SUBMITTED.value,
@@ -238,6 +241,7 @@ def list_cases(
     status: str | None = None,
     classification: str | None = None,
     search: str | None = None,
+    actor: ActorContext | None = None,
 ) -> list[CaseSummaryDTO]:
     q = db.query(Case)
     if status:
@@ -245,6 +249,15 @@ def list_cases(
     if classification:
         q = q.filter(Case.current_classification == classification)
     cases = q.order_by(Case.updated_at.desc()).all()
+
+    if actor is not None and actor.role != "admin":
+        cases = [
+            c
+            for c in cases
+            if getattr(c, "visibility", "team") != "restricted"
+            or c.requester_identity == actor.identity
+            or getattr(c, "owner_identity", None) == actor.identity
+        ]
 
     if search:
         needle = search.strip().lower()
@@ -266,6 +279,11 @@ def to_case_summary_dto(case: Case) -> CaseSummaryDTO:
         title=case.title,
         original_request=case.original_request,
         requester_identity=case.requester_identity,
+        owner_identity=getattr(case, "owner_identity", None),
+        visibility=getattr(case, "visibility", "team"),
+        resolution_status=getattr(case, "resolution_status", None),
+        resolved_by_identity=getattr(case, "resolved_by_identity", None),
+        resolved_at=getattr(case, "resolved_at", None),
         current_classification=case.current_classification,
         classification_subtype=case.classification_subtype,
         classification_provisional=case.classification_provisional,
@@ -623,6 +641,10 @@ def list_knowledge_records(
             is_sample_sandbox=r.is_sample_sandbox,
             version=r.version,
             status=r.status,
+            current_version_id=getattr(r, "current_version_id", None),
+            verification_status=getattr(r, "verification_status", "verified"),
+            conflict_notes=getattr(r, "conflict_notes", None),
+            approved_by_identity=getattr(r, "approved_by_identity", None),
             tags=_safe_json_list(r.tags_json),
             created_at=r.created_at,
             updated_at=r.updated_at,

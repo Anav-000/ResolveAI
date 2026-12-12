@@ -3,7 +3,19 @@
 import json
 from sqlalchemy.orm import Session
 
-from app.models import Case, ClassificationHistory, Conversation, Evidence, KnowledgeRecord, Message, Role, User
+from app.core.config import Settings, get_settings
+from app.core.security import hash_password
+from app.models import (
+    Case,
+    ClassificationHistory,
+    Conversation,
+    Evidence,
+    KnowledgeRecord,
+    KnowledgeVersion,
+    Message,
+    Role,
+    User,
+)
 from app.models.enums import (
     CaseClassification,
     CasePriority,
@@ -160,8 +172,9 @@ SAMPLE_HISTORICAL_CASES: list[dict[str, object]] = [
 ]
 
 
-def ensure_seed_data(db: Session) -> dict[str, int]:
-    """Idempotently seed sample sandbox knowledge, default roles/dev user, and sample historical cases."""
+def ensure_seed_data(db: Session, settings: Settings | None = None) -> dict[str, int]:
+    """Idempotently seed sample sandbox knowledge, versioned knowledge, roles/demo accounts, and sample cases."""
+    cfg = settings or get_settings()
     created_knowledge = 0
     created_cases = 0
 
@@ -171,6 +184,8 @@ def ensure_seed_data(db: Session) -> dict[str, int]:
         ("admin", "Platform administrator"),
         ("engineer", "Engineering contributor"),
         ("product_manager", "Product manager / lead"),
+        ("ops_stakeholder", "Operations business stakeholder"),
+        ("compliance_stakeholder", "Compliance business stakeholder"),
         ("stakeholder", "Business stakeholder"),
         ("viewer", "Read-only observer"),
     ):
@@ -181,42 +196,77 @@ def ensure_seed_data(db: Session) -> dict[str, int]:
             db.flush()
         role_map[role_name] = existing_role
 
-    # Ensure trusted development users exist for multi-stakeholder workflows (Phase 3+)
-    for email, display_name, role_key in (
-        ("pm-lead@resolveai.local", "Product Lead (Dev)", "product_manager"),
-        ("ops-manager@resolveai.local", "Operations Manager (Dev)", "stakeholder"),
-        ("compliance-manager@resolveai.local", "Compliance Manager (Dev)", "stakeholder"),
-        ("eng-lead@resolveai.local", "Engineering Lead (Dev)", "engineer"),
-        ("viewer@resolveai.local", "Audit Viewer (Dev)", "viewer"),
-    ):
-        if db.query(User).filter(User.email == email).one_or_none() is None:
-            db.add(
-                User(
-                    email=email,
-                    display_name=display_name,
-                    role_id=role_map[role_key].id,
-                    is_active=True,
+    # Seed explicit synthetic demonstration accounts ONLY when demo mode is enabled outside production
+    if cfg.demo_auth_enabled and cfg.environment.lower() != "production":
+        demo_pw_hash = hash_password(cfg.demo_account_password)
+        for email, display_name, role_key in (
+            ("admin@resolveai.local", "Platform Administrator (Demo)", "admin"),
+            ("pm-lead@resolveai.local", "Product Lead (Demo)", "product_manager"),
+            ("ops-manager@resolveai.local", "Operations Manager (Demo)", "ops_stakeholder"),
+            ("compliance-manager@resolveai.local", "Compliance Manager (Demo)", "compliance_stakeholder"),
+            ("eng-lead@resolveai.local", "Engineering Lead (Demo)", "engineer"),
+            ("viewer@resolveai.local", "Audit Viewer (Demo)", "viewer"),
+        ):
+            existing_user = db.query(User).filter(User.email == email).one_or_none()
+            if existing_user is None:
+                db.add(
+                    User(
+                        email=email,
+                        display_name=display_name,
+                        role_id=role_map[role_key].id,
+                        is_active=True,
+                        password_hash=demo_pw_hash,
+                        is_demo_account=True,
+                    )
                 )
-            )
+            else:
+                if existing_user.role_id != role_map[role_key].id:
+                    existing_user.role_id = role_map[role_key].id
+                if not existing_user.password_hash:
+                    existing_user.password_hash = demo_pw_hash
+                existing_user.is_demo_account = True
 
-    # Seed sample sandbox knowledge records
+    # Seed sample sandbox knowledge records + immutable KnowledgeVersion v1
     for item in SAMPLE_KNOWLEDGE_RECORDS:
         slug = str(item["slug"])
-        if db.query(KnowledgeRecord).filter(KnowledgeRecord.slug == slug).one_or_none() is None:
-            db.add(
-                KnowledgeRecord(
-                    slug=slug,
-                    title=str(item["title"]),
-                    category=str(item["category"]),
-                    content=str(item["content"]),
-                    source_provenance=str(item["source_provenance"]),
-                    is_sample_sandbox=True,
-                    version=1,
-                    status=KnowledgeStatus.ACTIVE.value,
-                    tags_json=json.dumps(item["tags"]),
-                )
+        rec = db.query(KnowledgeRecord).filter(KnowledgeRecord.slug == slug).one_or_none()
+        if rec is None:
+            rec = KnowledgeRecord(
+                slug=slug,
+                title=str(item["title"]),
+                category=str(item["category"]),
+                content=str(item["content"]),
+                source_provenance=str(item["source_provenance"]),
+                is_sample_sandbox=True,
+                version=1,
+                status=KnowledgeStatus.ACTIVE.value,
+                verification_status="verified",
+                approved_by_identity="system-seed@resolveai.local",
+                tags_json=json.dumps(item["tags"]),
             )
+            db.add(rec)
+            db.flush()
             created_knowledge += 1
+
+        if (
+            db.query(KnowledgeVersion)
+            .filter(KnowledgeVersion.knowledge_record_id == rec.id)
+            .count()
+            == 0
+        ):
+            ver = KnowledgeVersion(
+                knowledge_record_id=rec.id,
+                version_number=rec.version or 1,
+                content=rec.content,
+                source_provenance=rec.source_provenance,
+                author_identity="system-seed@resolveai.local",
+                verification_status="verified",
+                status=rec.status,
+                change_reason="Initial seeded sandbox reference",
+            )
+            db.add(ver)
+            db.flush()
+            rec.current_version_id = ver.id
 
     # Seed sample historical cases if they do not exist yet
     for hist in SAMPLE_HISTORICAL_CASES:

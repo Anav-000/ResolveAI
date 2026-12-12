@@ -26,6 +26,7 @@ from app.main import create_app
 from app.models import AgentRun, Base, Case, Message
 from app.services.knowledge_seed import ensure_seed_data
 from app.tools.registry import ToolRegistry
+from tests.conftest import auth_headers
 
 
 def _build_test_client(
@@ -34,6 +35,8 @@ def _build_test_client(
     **settings_overrides: Any,
 ) -> TestClient:
     TestingSession = sessionmaker(bind=test_engine, autocommit=False, autoflush=False)
+    with TestingSession() as s:
+        ensure_seed_data(s)
 
     def _override_db():
         db = TestingSession()
@@ -51,7 +54,9 @@ def _build_test_client(
     app.dependency_overrides[get_db_engine] = lambda: test_engine
     app.dependency_overrides[get_db] = _override_db
     app.dependency_overrides[get_llm_provider] = lambda: provider
-    return TestClient(app)
+    client = TestClient(app)
+    client.headers.update(auth_headers(client))
+    return client
 
 
 def test_case_lifecycle_clarification_reclassification_and_restart_restoration(

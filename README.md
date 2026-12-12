@@ -2,7 +2,7 @@
 
 ResolveAI is an AI-native platform that accepts ambiguous natural-language business and operational problems, gathers context dynamically, classifies requests with evidence, investigates issues in an isolated engineering sandbox, proposes and validates AST-checked patches with real `pytest` execution, stages reviewable Git branches (and GitHub PRs when configured and approved), and escalates unresolved failures with complete evidence.
 
-> **Current Stage:** **Phase 3 — Autonomous Product Requirement Management** (Product discovery, 32-tool agent registry, 23-section validated `StructuredPRDSchema`, immutable `PRDVersion` history, multi-stakeholder conflict detection & resolution via `X-ResolveAI-Actor`, approval/RBAC gates, idempotent `EngineeringTicket` generation, and PRDs / Approvals / Tickets / Workspace UI). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+> **Current Stage:** **Phase 4 — Ownership, Security, Knowledge & Continuous Learning** (Server-verified HS256 JWT + scrypt authentication & `AuthSession` revocation, strict RBAC & `visibility="restricted"` IDOR protection, ticket ownership/dependencies/blockers/lifecycle history, deterministic follow-up scheduler & in-app notification inbox, immutable `KnowledgeVersion` & contradiction resolution, human resolution validation/reopening & continuous learning extraction, 42-tool agent registry, audit trail & real DB observability). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ---
 
@@ -76,7 +76,7 @@ Press `Ctrl+C` in each terminal to stop.
 ## Verification Commands
 
 ```powershell
-# ResolveAI platform tests (Phase 0, 1, 2)
+# ResolveAI platform tests (Phase 0–4)
 Set-Location backend
 .\.venv\Scripts\pytest.exe
 

@@ -13,6 +13,7 @@ from app.models import (
     ProductRequirement,
     RequirementConflict,
     RequirementDecision,
+    ToolExecutionRecord,
 )
 from app.models.enums import CaseStatus, KnowledgeStatus, MessageRole
 from app.schemas.product import GenerateTicketsItemInput, StructuredPRDSchema
@@ -316,6 +317,21 @@ def handle_record_requirement_decision(
 
 
 def handle_generate_prd(ctx: Any, args: GeneratePRDInput) -> dict[str, Any]:
+    # Token-efficiency guard: prevent creating multiple PRD versions in a single agent run
+    already_in_run = (
+        ctx.db.query(ToolExecutionRecord.id)
+        .filter(
+            ToolExecutionRecord.agent_run_id == ctx.agent_run_id,
+            ToolExecutionRecord.tool_name.in_(["generate_prd", "revise_prd"]),
+            ToolExecutionRecord.success.is_(True),
+        )
+        .first()
+    )
+    if already_in_run is not None:
+        raise ValueError(
+            "A PRD version was already created or revised in this run. Proceed to request_prd_approval or finish your turn."
+        )
+
     req = get_or_create_product_requirement(
         ctx.db,
         case=ctx.case,
@@ -349,6 +365,20 @@ def handle_generate_prd(ctx: Any, args: GeneratePRDInput) -> dict[str, Any]:
 
 
 def handle_revise_prd(ctx: Any, args: RevisePRDInput) -> dict[str, Any]:
+    already_in_run = (
+        ctx.db.query(ToolExecutionRecord.id)
+        .filter(
+            ToolExecutionRecord.agent_run_id == ctx.agent_run_id,
+            ToolExecutionRecord.tool_name.in_(["generate_prd", "revise_prd"]),
+            ToolExecutionRecord.success.is_(True),
+        )
+        .first()
+    )
+    if already_in_run is not None:
+        raise ValueError(
+            "A PRD version was already created or revised in this run. Avoid redundant revisions in one turn."
+        )
+
     req = (
         ctx.db.query(ProductRequirement)
         .filter(ProductRequirement.case_id == ctx.case.id)

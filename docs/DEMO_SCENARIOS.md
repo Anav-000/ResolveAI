@@ -2,10 +2,11 @@
 
 All five scenarios act as end-to-end acceptance tests for ResolveAI's general-purpose reasoning and tool-use architecture. No keyword-based scenario routing or hardcoded AI responses are permitted.
 
-> **Phase 3 Status Note**:
-> - **Scenarios 1, 3, and 5** (Engineering sandbox, policy reclassification, hardened Docker isolation, remote GitHub PR `#1` on `Anav-000/ResolveAI-Sandbox`, and fault-injected rollback/retry/escalation) were verified in Phase 2 + Integration Corrections.
-> - **Scenario 2** (`RAI-0010`: *"We need AI to improve agent productivity."* -> dynamic challenge -> synthetic baseline clarification -> PRD v1/v2 -> approval -> `ENG-RAI-0010-01..03`) and **Scenario 4** (`RAI-0011`: Ops Manager vs Compliance Manager report export contradiction -> `409 UNRESOLVED_REQUIREMENT_CONFLICT` approval block -> conflict resolved -> PRD v3 approved -> `ENG-RAI-0011-01..02`), plus an **unseen SMS frequency contradiction** (`RAI-0013`), are implemented and verified live with `gemini-3.5-flash-lite`.
-> - Full automated dataset evaluation across all 5 scenarios (`evaluations/`) is scheduled for **Phase 6**.
+> **Phase 4 Status Note**:
+> - Authentication (`POST /api/v1/auth/login`), RBAC, IDOR checks, ticket ownership/dependencies, scheduled follow-ups & in-app notifications, immutable knowledge versioning/contradiction handling, resolution validation/reopening, and audit/observability are now active across all workflows.
+> - **Scenarios 1, 3, and 5** (Engineering sandbox, policy reclassification, hardened Docker isolation, remote GitHub PR `#1` on `Anav-000/ResolveAI-Sandbox`, and fault-injected rollback/retry/escalation) were implemented in Phase 2 + Integration Corrections and preserved under JWT auth.
+> - **Scenario 2** (`RAI-0010`) and **Scenario 4** (`RAI-0011`), plus an unseen SMS contradiction (`RAI-0013`), were verified live with `gemini-3.5-flash-lite` in Phase 3 and extended in Phase 4 with full ticket lifecycle, due follow-ups, validation closure, continuous learning retrieval, and reopening.
+> - Full automated dataset evaluation across all 5 scenarios (`evaluations/`) and live browser subagent UI walkthrough are scheduled for **Phases 5–6**.
 
 ---
 

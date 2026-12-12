@@ -10,8 +10,8 @@ from app.api.v1.cases import get_current_actor, get_llm_provider, _require_permi
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.exceptions import NotFoundError
-from app.core.identity import ActorContext, ROLE_PERMISSIONS
-from app.models import Approval, EngineeringTicket, ProductRequirement, RequirementConflict, Role, User
+from app.core.identity import ActorContext, ROLE_PERMISSIONS, enforce_case_access
+from app.models import Approval, Case, EngineeringTicket, ProductRequirement, RequirementConflict, Role, User
 from app.models.enums import CaseStatus
 from app.schemas.cases import CaseInteractionDTO
 from app.schemas.common import ApiResponse, success_response
@@ -64,11 +64,13 @@ class GenerateTicketsRequest(BaseModel):
 @router.get(
     "/actors",
     response_model=ApiResponse[list[TrustedActorDTO]],
-    summary="List active server-trusted development actor profiles",
+    summary="List active authenticated team members (for ticket assignment / visibility)",
 )
 def list_trusted_actors(
     db: Session = Depends(get_db),
+    actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[TrustedActorDTO]]:
+    _require_permission(actor, "cases:read")
     rows = (
         db.query(User, Role)
         .join(Role, User.role_id == Role.id)
@@ -89,6 +91,20 @@ def list_trusted_actors(
     return success_response(items)
 
 
+def _can_see_case_id(db: Session, case_id: str, actor: ActorContext) -> bool:
+    if actor.role == "admin":
+        return True
+    case = db.query(Case).filter(Case.id == case_id).one_or_none()
+    if case is None:
+        return True
+    if getattr(case, "visibility", "team") != "restricted":
+        return True
+    return (
+        case.requester_identity == actor.identity
+        or getattr(case, "owner_identity", None) == actor.identity
+    )
+
+
 @router.get(
     "/prds",
     response_model=ApiResponse[list[ProductRequirementListItemDTO]],
@@ -99,7 +115,8 @@ def get_all_prds(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[list[ProductRequirementListItemDTO]]:
     _require_permission(actor, "cases:read")
-    return success_response(list_product_requirements(db))
+    items = list_product_requirements(db)
+    return success_response([item for item in items if _can_see_case_id(db, item.case_id, actor)])
 
 
 @router.get(
@@ -119,11 +136,12 @@ def get_approvals_overview(
         .order_by(RequirementConflict.created_at.desc())
         .all()
     )
+    reqs = list_product_requirements(db)
     return success_response(
         ApprovalGovernanceSummaryDTO(
-            approvals=[to_approval_dto(a) for a in approvals],
-            unresolved_conflicts=[to_conflict_dto(c) for c in conflicts],
-            requirements=list_product_requirements(db),
+            approvals=[to_approval_dto(a) for a in approvals if _can_see_case_id(db, a.case_id, actor)],
+            unresolved_conflicts=[to_conflict_dto(c) for c in conflicts if _can_see_case_id(db, c.case_id, actor)],
+            requirements=[r for r in reqs if _can_see_case_id(db, r.case_id, actor)],
         )
     )
 
@@ -143,7 +161,7 @@ def get_all_tickets(
     if case_id:
         q = q.filter(EngineeringTicket.case_id == case_id)
     rows = q.order_by(EngineeringTicket.created_at.desc(), EngineeringTicket.ticket_key.asc()).all()
-    return success_response([to_ticket_dto(t) for t in rows])
+    return success_response([to_ticket_dto(t) for t in rows if _can_see_case_id(db, t.case_id, actor)])
 
 
 @router.get(
@@ -157,7 +175,8 @@ def get_case_product_detail(
     actor: ActorContext = Depends(get_current_actor),
 ) -> ApiResponse[ProductRequirementDetailDTO | None]:
     _require_permission(actor, "cases:read")
-    get_case_or_404(db, case_id)
+    case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     return success_response(to_product_requirement_detail_dto(db, case_id))
 
 
@@ -175,6 +194,7 @@ def start_product_planning(
 ) -> ApiResponse[CaseInteractionDTO]:
     _require_permission(actor, "cases:run_agent")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     get_or_create_product_requirement(db, case=case, owner_identity=actor.identity)
 
     if case.status in (
@@ -225,6 +245,7 @@ def decide_prd_version(
 ) -> ApiResponse[ApprovalDTO]:
     _require_permission(actor, "cases:approve_prd")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     req = (
         db.query(ProductRequirement)
         .filter(ProductRequirement.case_id == case.id)
@@ -262,6 +283,7 @@ def resolve_conflict_endpoint(
 ) -> ApiResponse[RequirementConflictDTO]:
     _require_permission(actor, "cases:resolve_conflict")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     req = (
         db.query(ProductRequirement)
         .filter(ProductRequirement.case_id == case.id)
@@ -302,6 +324,7 @@ def generate_tickets_endpoint(
 ) -> ApiResponse[list[EngineeringTicketDTO]]:
     _require_permission(actor, "cases:run_agent")
     case = get_case_or_404(db, case_id)
+    enforce_case_access(db, case=case, actor=actor)
     req = (
         db.query(ProductRequirement)
         .filter(ProductRequirement.case_id == case.id)

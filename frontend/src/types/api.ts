@@ -56,6 +56,11 @@ export interface CaseSummary {
   title: string;
   original_request: string;
   requester_identity: string;
+  owner_identity?: string | null;
+  visibility?: string;
+  resolution_status?: string | null;
+  resolved_by_identity?: string | null;
+  resolved_at?: string | null;
   current_classification: string;
   classification_subtype: string | null;
   classification_provisional: boolean;
@@ -391,6 +396,12 @@ export interface ApprovalRecordData {
   created_at: string;
 }
 
+export interface TicketProgressNote {
+  author_identity: string;
+  note: string;
+  created_at: string;
+}
+
 export interface EngineeringTicketData {
   id: string;
   case_id: string;
@@ -407,6 +418,13 @@ export interface EngineeringTicketData {
   assigned_role: string;
   status: string;
   blocker_info: string | null;
+  owner_identity?: string | null;
+  assignee_id?: string | null;
+  due_at?: string | null;
+  blocked_by_ticket_ids?: string[];
+  progress_notes?: TicketProgressNote[];
+  completion_evidence?: string | null;
+  investigation_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -489,9 +507,192 @@ export interface KnowledgeRecordItem {
   is_sample_sandbox: boolean;
   version: number;
   status: string;
+  current_version_id?: string | null;
+  verification_status?: string;
+  conflict_notes?: string | null;
+  approved_by_identity?: string | null;
   tags: string[];
   created_at: string;
   updated_at: string;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string;
+  display_name: string;
+  role: string;
+  permissions: string[];
+  is_demo_account: boolean;
+  expires_at?: string | null;
+}
+
+export interface AuthTokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_at: string;
+  user: AuthUser;
+}
+
+export interface DemoAccountInfo {
+  email: string;
+  display_name: string;
+  role: string;
+  password_hint: string;
+}
+
+export interface DemoAccountsResponse {
+  demo_auth_enabled: boolean;
+  accounts: DemoAccountInfo[];
+}
+
+export interface TicketStatusHistoryItem {
+  id: string;
+  ticket_id: string;
+  from_status: string | null;
+  to_status: string;
+  changed_by_identity: string;
+  reason: string | null;
+  created_at: string;
+}
+
+export interface TicketDetailData {
+  ticket_id: string;
+  ticket_key: string;
+  title: string;
+  status: string;
+  owner_identity: string | null;
+  assignee_id: string | null;
+  due_at: string | null;
+  blocked_by_ticket_ids: string[];
+  progress_notes: TicketProgressNote[];
+  completion_evidence: string | null;
+  blocker_info: string | null;
+  history: TicketStatusHistoryItem[];
+}
+
+export interface FollowUpItem {
+  id: string;
+  case_id: string | null;
+  ticket_id: string | null;
+  responsible_identity: string;
+  reason: string;
+  follow_up_type: string;
+  due_at: string;
+  status: string;
+  reminder_count: number;
+  escalation_threshold: number;
+  last_notified_at: string | null;
+  resolution_notes: string | null;
+  acknowledged_at: string | null;
+  resolved_at: string | null;
+  created_by_identity: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InAppNotificationItem {
+  id: string;
+  follow_up_id: string | null;
+  case_id: string | null;
+  recipient_identity: string;
+  title: string;
+  message: string;
+  severity: string;
+  is_read: boolean;
+  read_at: string | null;
+  created_at: string;
+}
+
+export interface FollowUpEvaluationResult {
+  evaluated_at: string;
+  due_checked: number;
+  notifications_created: number;
+  escalated_count: number;
+}
+
+export interface KnowledgeVersionItem {
+  id: string;
+  knowledge_record_id: string;
+  version_number: number;
+  content: string;
+  source_provenance: string;
+  author_identity: string;
+  effective_date: string;
+  verification_status: string;
+  previous_version_id: string | null;
+  status: string;
+  change_reason: string | null;
+  created_at: string;
+}
+
+export interface KnowledgeDetailData {
+  record: KnowledgeRecordItem;
+  versions: KnowledgeVersionItem[];
+}
+
+export interface ResolutionValidationItem {
+  id: string;
+  case_id: string;
+  requested_by_identity: string;
+  expected_outcome: string;
+  observed_outcome: string | null;
+  completion_evidence: string | null;
+  is_sandbox_validation: boolean;
+  status: string;
+  validator_identity: string | null;
+  validation_notes: string | null;
+  validated_at: string | null;
+  created_at: string;
+}
+
+export interface AgentFeedbackItem {
+  id: string;
+  case_id: string;
+  message_id: string | null;
+  author_identity: string;
+  rating: string;
+  comment: string;
+  created_at: string;
+}
+
+export interface CaseResolutionOverview {
+  validations: ResolutionValidationItem[];
+  follow_ups: FollowUpItem[];
+  feedback: AgentFeedbackItem[];
+}
+
+export interface AuditEventItem {
+  id: string;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  actor_identity: string | null;
+  previous_state: string | null;
+  new_state: string | null;
+  agent_run_id: string | null;
+  details: Record<string, unknown> | null;
+  request_id: string | null;
+  created_at: string;
+}
+
+export interface ObservabilitySummaryData {
+  total_cases: number;
+  open_tickets: number;
+  blocked_tickets: number;
+  overdue_follow_ups: number;
+  pending_follow_ups: number;
+  open_conflicts: number;
+  pending_approvals: number;
+  disputed_knowledge: number;
+  proposed_knowledge: number;
+  agent_runs_total: number;
+  agent_runs_completed: number;
+  agent_runs_failed: number;
+  total_tokens_consumed: number;
+  avg_provider_latency_ms: number | null;
+  tool_executions_total: number;
+  patches_passed: number;
+  patches_failed: number;
 }
 
 export type NavSectionId =
@@ -502,7 +703,9 @@ export type NavSectionId =
   | "prds"
   | "approvals"
   | "tickets"
+  | "followups"
   | "knowledge"
+  | "audit"
   | "evaluations";
 
 export interface NavItem {

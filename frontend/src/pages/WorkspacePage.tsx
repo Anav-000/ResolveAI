@@ -15,55 +15,38 @@ import {
 } from "lucide-react";
 import {
   createCase,
-  getActiveActorEmail,
   getCaseDetail,
   retryAgentRun,
-  setActiveActorEmail,
   submitFollowupMessage,
 } from "../services/casesApi";
-import { listTrustedActors } from "../services/productApi";
+import { ResolutionValidationPanel } from "../features/governance/ResolutionValidationPanel";
 import { InvestigationPanel } from "../features/engineering/InvestigationPanel";
 import { ProductManagementPanel } from "../features/product/ProductManagementPanel";
 import type {
+  AuthUser,
   CaseDetailData,
   ProviderErrorNotice,
-  TrustedActorProfile,
 } from "../types/api";
 
 interface WorkspacePageProps {
   selectedCaseId: string | null;
   onSelectCaseId: (caseId: string | null) => void;
+  currentUser: AuthUser;
 }
 
 export function WorkspacePage({
   selectedCaseId,
   onSelectCaseId,
+  currentUser,
 }: WorkspacePageProps) {
   const [detail, setDetail] = useState<CaseDetailData | null>(null);
   const [loadingCase, setLoadingCase] = useState<boolean>(false);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [newTitle, setNewTitle] = useState<string>("");
   const [newRequest, setNewRequest] = useState<string>("");
+  const [newVisibility, setNewVisibility] = useState<"team" | "restricted">("team");
   const [followupText, setFollowupText] = useState<string>("");
   const [errorNotice, setErrorNotice] = useState<ProviderErrorNotice | null>(null);
-  const [actors, setActors] = useState<TrustedActorProfile[]>([]);
-  const [selectedActor, setSelectedActor] = useState<string>(
-    () => getActiveActorEmail() ?? ""
-  );
-
-  useEffect(() => {
-    let active = true;
-    listTrustedActors()
-      .then((list) => {
-        if (active) setActors(list);
-      })
-      .catch(() => {
-        // Offline/test environments may omit trusted actors endpoint
-      });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   useEffect(() => {
     let active = true;
@@ -118,6 +101,7 @@ export function WorkspacePage({
         request_text: newRequest.trim(),
         title: newTitle.trim() ? newTitle.trim() : undefined,
         run_agent: true,
+        visibility: newVisibility,
       });
       setNewTitle("");
       setNewRequest("");
@@ -208,27 +192,9 @@ export function WorkspacePage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {actors.length > 0 && (
-            <label className="flex items-center gap-1.5 text-xs text-slate-400">
-              <span>Actor:</span>
-              <select
-                aria-label="Active Stakeholder Actor"
-                value={selectedActor}
-                onChange={(e) => {
-                  setSelectedActor(e.target.value);
-                  setActiveActorEmail(e.target.value || null);
-                }}
-                className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
-              >
-                <option value="">Default Dev Lead</option>
-                {actors.map((a) => (
-                  <option key={a.identity} value={a.identity}>
-                    {a.display_name} ({a.role})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <span className="rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1 text-xs text-slate-300">
+            Authenticated: <span className="font-mono text-indigo-300">{currentUser.email}</span> ({currentUser.role})
+          </span>
           {caseData && (
             <>
               <button
@@ -325,10 +291,19 @@ export function WorkspacePage({
             />
           </div>
 
-          <div className="flex items-center justify-between">
-            <p className="text-xs text-slate-400">
-              ResolveAI persists your message first, then executes bounded LLM reasoning &amp; tools.
-            </p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-xs text-slate-300">
+              <span>Visibility:</span>
+              <select
+                aria-label="Case visibility"
+                value={newVisibility}
+                onChange={(e) => setNewVisibility(e.target.value as "team" | "restricted")}
+                className="rounded border border-slate-700 bg-slate-950 px-2 py-1 text-xs text-slate-200"
+              >
+                <option value="team">Team Shared</option>
+                <option value="restricted">Restricted (Owner &amp; Admin Only)</option>
+              </select>
+            </label>
             <button
               type="submit"
               disabled={submitting || newRequest.trim().length < 5}
@@ -656,6 +631,13 @@ export function WorkspacePage({
           />
           <ProductManagementPanel
             detail={detail}
+            busy={submitting || loadingCase}
+            onRefresh={() => refreshCase(caseData.id)}
+            onError={(code, message) => setErrorNotice({ code, message })}
+          />
+          <ResolutionValidationPanel
+            detail={detail}
+            currentUserPermissions={currentUser.permissions}
             busy={submitting || loadingCase}
             onRefresh={() => refreshCase(caseData.id)}
             onError={(code, message) => setErrorNotice({ code, message })}

@@ -1,27 +1,28 @@
-# Known Limitations (Phase 2 Integration Corrections)
+# Known Limitations (Phase 4)
 
-This document accurately reflects current capabilities and boundaries after **Phase 2 Integration Corrections**:
+This document accurately reflects current capabilities and boundaries after **Phase 4**:
 
 1. **Docker Isolation Policy & Container Prerequisites**:
    - Candidate sandbox tests require the running Docker daemon (`29.9.3` verified on host) and the built runner image `resolveai-sandbox-runner:latest` (`sandbox/Dockerfile.runner`).
-   - Host subprocess execution of AI-generated Python is disabled by default (`SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false`), failing safely with `DOCKER_ISOLATION_UNAVAILABLE`. Note: unit tests running inside constrained sandbox shells without Docker socket access must opt into `sandbox_allow_host_subprocess_fallback=True` explicitly in test settings.
-   - AST screening (`validate_python_ast`) provides syntax and import hygiene checks only and is never treated as a substitute for container isolation.
+   - Host subprocess execution of AI-generated Python is disabled by default (`SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false`), failing safely with `DOCKER_ISOLATION_UNAVAILABLE`. Automated unit tests running without Docker socket mounts explicitly opt into `sandbox_allow_host_subprocess_fallback=True` only in test configuration.
 
 2. **GitHub Remote Pull Request Scope**:
    - Approved fixes open real pull requests against the dedicated sandbox repository (`Anav-000/ResolveAI-Sandbox`, `main` base branch) — never against the main ResolveAI platform repository and never auto-merged.
-   - Scenario 1 PR verified open (unmerged) at `https://github.com/Anav-000/ResolveAI-Sandbox/pull/1` (`resolveai/fix-rai-0003-f85c842b`, commit `0fa99560559f59917305c6b8976049efd3395ea3`, changing only `sandbox/collection_app/services/dashboard.py`).
+   - Scenario 1 PR `#1` (`resolveai/fix-rai-0003-f85c842b`) remains open (unmerged) at `https://github.com/Anav-000/ResolveAI-Sandbox/pull/1`.
 
-3. **Token Overhead Across Multi-Step Gemini Tool Loops**:
-   - Compaction of stale `role="tool"` turns, stripping Pydantic schema `"title"` keys, scoping engineering tools, and tightening tool return previews reduced Scenario 5 total tokens from `151,013` to `90,751` (`-39.9%`).
-   - Because Gemini `generateContent` counts full tool declarations (~10.8 KB / 17 engineering tools) + system instructions + snapshot on every sequential iteration without explicit provider context-caching, investigations taking 15+ turns still consume ~6k prompt tokens per step and pause cleanly at `AGENT_MAX_TOKENS_PER_RUN` (`100000`) for safe resumption.
+3. **Token Overhead Across Multi-Turn Tool Loops**:
+   - Stale tool-turn compaction, Pydantic `"title"` stripping, tool stage scoping, `100,000` token run budget, and single-PRD-per-run de-duplication reduce repeated token waste.
+   - Cumulative usage checks happen after each Gemini `generateContent` response, so an individual step completing near `AGENT_MAX_TOKENS_PER_RUN` may overshoot the budget by up to that single response's tokens before halting cleanly with resumable state.
 
-4. **Workflow Modules Scheduled for Phases 4–7**:
-   - Full user authentication, JWT/session RBAC enforcement, follow-up automation, ticket lifecycle updates, and full knowledge conflict resolution (**Phase 4**).
-   - Additional frontend polish/integration (**Phase 5**), automated behavioural evaluation suite (**Phase 6**), and full application Docker deployment packaging (**Phase 7**).
+4. **Continuous Learning & Knowledge Retrieval Scope**:
+   - Continuous learning captures validated case outcomes into reviewed `KnowledgeRecord` + immutable `KnowledgeVersion` entries (`proposed` -> human `active`); no model weight fine-tuning is performed or claimed.
+   - Retrieval uses provenance-aware lexical token/tag overlap (`retrieval_method="provenance_aware_lexical_mvp"`) rather than vector embeddings; pure synonym queries without shared tokens rely on broader keyword search.
 
-5. **Temporary Multi-Stakeholder Identity Mechanism**:
-   - Until Phase 4 session/JWT authentication is implemented, `resolve_actor_from_header()` maps an optional `X-ResolveAI-Actor` email header strictly to server-seeded active records in `users` + `roles` (defaulting to `DEV_USER_EMAIL` when omitted). Client request bodies cannot assert arbitrary roles, and unknown actors are rejected with `403 UNAUTHORISED_ACTOR`.
+5. **Notifications & Authentication Scope**:
+   - Follow-up scheduling delivers alerts to a persistent **in-app notification inbox** (`InAppNotification`) and runs an in-process async lifespan scheduler; external email or Slack connectors are not implemented.
+   - Demo accounts are seeded strictly when `DEMO_AUTH_ENABLED=true` and `ENVIRONMENT != "production"`, with `admin@resolveai.local` omitted from public `/api/v1/auth/demo-accounts`. Any `ENVIRONMENT=production` deployment must supply a strong random `AUTH_SECRET_KEY` and disable `DEMO_AUTH_ENABLED`.
 
-6. **Evaluation-Only Fault Injection & Live Browser Subagent Quota Note**:
-   - `test_evaluation_only_fault_injection_gate` is skipped by default and only triggers when `EngineeringWorkspace.fault_injection_enabled` is explicitly enabled via `POST /api/v1/cases/{id}/workspace/fault-injection` (or `RESOLVEAI_EVAL_FAULT_INJECTION=true`).
-   - Phase 3 frontend views (`PRDsPage`, `ApprovalsPage`, `TicketsPage`, `ProductManagementPanel`) passed ESLint, TypeScript checks, production Vite build, and 6 Vitest tests (mocked APIs); during live browser subagent inspection against `http://127.0.0.1:5173`, the `browser` subagent (`flash`) encountered `429 RESOURCE_EXHAUSTED` quota prior to capturing final live UI screenshots.
+6. **Remaining Modules Scheduled for Phases 5–7**:
+   - End-to-end visual browser verification and frontend polish across all authenticated flows (**Phase 5**).
+   - Full 5-scenario behavioral evaluation dataset & regression harness under `evaluations/` (**Phase 6**).
+   - Full platform Docker Compose packaging & final demonstration prep (**Phase 7**).
