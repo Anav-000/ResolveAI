@@ -1,70 +1,65 @@
 # Requirements Traceability Matrix
 
-Maps every assignment requirement, technical expectation, mandatory demonstration scenario, deliverable, and evaluation criterion to its target implementation phase and concrete verification method.
+Maps every assignment requirement, technical expectation, mandatory demonstration scenario, deliverable, and evaluation criterion to its implementation location, concrete verification method, supporting evidence, status, and remaining limitations.
+
+> **Assignment Source Disclosure:** No standalone original assignment PDF/document exists in the repository filesystem. Traceability below is audited against the user-provided assignment specification (`Section 1`–`Section 7`, Areas `A`–`F`, Mandatory Scenarios `1`–`5`) and verified against persisted execution evidence, automated regression suites, and the Phase 6 evaluation harness ([evaluations/results/evaluation_report.md](../evaluations/results/evaluation_report.md)).
 
 ---
 
 ## 1. Functional Areas (A–F)
 
-| ID | Area | Requirement Summary | Target Phase | Verification Criteria |
-| :--- | :--- | :--- | :--- | :--- |
-| **FA-A1** | Requirement Gathering | Understand ambiguous user intent and identify missing technical/business context | Phase 1 (**Done**) | Multi-turn conversation unit tests + live Gemini evaluation (`RAI-0003`..`RAI-0007`) |
-| **FA-A2** | Requirement Gathering | Ask dynamic, contextual follow-up questions; challenge assumptions | Phase 1 (**Done**) | `test_case_lifecycle...` + live Gemini clarification turns |
-| **FA-A3** | Requirement Gathering | Persist memory across conversation turns; avoid redundant questions | Phase 1 (**Done**) | Post-restart persistence test (`RAI-0003` retained 4 facts across restart) |
-| **FA-A4** | Requirement Gathering | Determine readiness/sufficiency to proceed to classification or action | Phase 1 (**Done**) | `mark_context_sufficient` -> `ready_for_investigation` / `awaiting_human_review` |
-| **FA-B1** | Classification | Support `bug`, `new_feature`, `enhancement`, `config_operational`, `duplicate` | Phase 1 (**Done**) | `CaseClassification` enum validation + tool boundary checks |
-| **FA-B2** | Classification | Preserve explanations, supporting evidence, and full revision history | Phase 1 (**Done**) | Append-only `classification_history` + `evidence` provenance checks |
-| **FA-B3** | Classification | Reclassify when new evidence contradicts initial hypothesis | Phase 1 (**Done**) | `test_case_lifecycle...` (`bug` -> `configuration_operational`) + live `RAI-0005` |
-| **FA-C1** | Bug Resolution | Understand expected vs. actual behavior and gather context | Phase 2 (**Done**) | `RAI-0003` live investigation + `EngineeringInvestigation` records |
-| **FA-C2** | Bug Resolution | Reproduce issues and inspect logs, APIs, DB records, and sandbox source code via authorized tools | Phase 2 (**Done**) | `inspect_sandbox_api`, `query_sandbox_records`, `inspect_application_logs`, `reproduce_issue` |
-| **FA-C3** | Bug Resolution | Identify root cause and propose/implement permitted sandbox fixes | Phase 2 (**Done**) | Path-confined AST-validated `propose_patch` & `apply_sandbox_patch` (`RAI-0003` fixed `dashboard.py`) |
-| **FA-C4** | Bug Resolution | Run real tests and never fabricate test results | Phase 2 (**Done**) | `TestExecution` captures real pytest exit codes, counts, stdout, and env |
-| **FA-C5** | Bug Resolution | Create real GitHub PRs via configured integration (approval-gated) | Phase 2 (**Done — local branch verified; remote PR pending credentials**) | Approval & passing-test gate tests + local Git branch/commit SHA (`resolveai/fix-rai-0003-f85c842b`) |
-| **FA-C6** | Bug Resolution | Escalate unresolved issues with complete evidence; never modify production | Phase 2 (**Done**) | Scenario 5 (`RAI-0005`) rollback + retry + escalation verified live & in unit tests |
-| **FA-D1** | Product Requirements | Identify business problem, affected users, alternatives, impact, dependencies | Phase 3 (**Done**) | `StructuredPRDSchema` validation + `RAI-0010` live PRD generation (`alternatives=2`, `AC=4`) |
-| **FA-D2** | Product Requirements | Challenge proposed solutions; detect edge cases, open questions, and stakeholder conflicts | Phase 3 (**Done**) | Scenario 4 (`RAI-0011`) + unseen SMS conflict (`RAI-0013`) + `409 UNRESOLVED_REQUIREMENT_CONFLICT` gate |
-| **FA-D3** | Product Requirements | Generate implementation-ready, versioned PRDs with acceptance criteria & success metrics | Phase 3 (**Done**) | Immutable `prd_versions` (`v1 -> v2 -> v3`) + material revision invalidation tests |
-| **FA-D4** | Product Requirements | Obtain stakeholder approval and generate actionable engineering tickets | Phase 3 (**Done**) | RBAC approval gate (`403`/`409` checks) + idempotent `engineering_tickets` (`ENG-RAI-0010-*`, `ENG-RAI-0011-*`) |
-| **FA-E1** | Ownership & Follow-ups | Track tickets, blockers, dependencies, approvals, and stakeholder follow-ups | Phase 4 (**Done**) | Ticket ownership/dependency blocking (`409`), `TicketStatusHistory`, & follow-up scheduler/inbox tests |
-| **FA-E2** | Ownership & Follow-ups | Support progress updates, resolution validation, reopening, and auditable decision history | Phase 4 (**Done**) | `test_knowledge_versioning_contradiction_resolution_and_continuous_learning_e2e` (`RESOLVED` -> `REOPENED` + audit) |
-| **FA-F1** | Knowledge & Learning | Store and retrieve historical bugs, product docs, historical PRDs, duplicates, business rules | Phase 4 (**Done**) | Provenance-aware `search_knowledge` & resolved-case knowledge extraction tests |
-| **FA-F2** | Knowledge & Learning | Incorporate human feedback and flag conflicting or outdated knowledge | Phase 4 (**Done**) | Immutable `KnowledgeVersion` v1/v2, `disputed` flagging, `403`/authorised resolution, & `AgentFeedback` |
+| ID | Area & Ref | Exact Requirement | Implementation Location | Verification Method & Evidence | Status | Remaining Limitations |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **FA-A1** | Req Gathering (`Sec 2.A`) | Understand ambiguous user intent and identify missing technical/business context | `backend/app/agent/orchestrator.py`, `backend/app/agent/context_builder.py` | Live `LIVE-UNSEEN-PROD`, `RAI-0003`, `RAI-0010`, `DET-DISC-01` (`pytest` & eval) | **verified** | Dependent on Gemini availability for live non-deterministic runs |
+| **FA-A2** | Req Gathering (`Sec 2.A`) | Ask dynamic, contextual follow-up questions; challenge unsupported assumptions | `backend/app/tools/registry.py` (`request_clarification`, `update_case_context`) | `test_case_lifecycle...`, live `RAI-0003` & `LIVE-UNSEEN-PROD` (`awaiting_user`) | **verified** | Bounded by max iterations per turn (`agent_max_iterations`) |
+| **FA-A3** | Req Gathering (`Sec 2.A`) | Persist memory across conversations; avoid redundant questions | `backend/app/models/cases.py` (`Conversation`, `Message`, `Case`) | Post-restart persistence test + `DET-DISC-01` (`established_facts` preserved) | **verified** | Context summarization truncates older turns beyond `context_max_chars` |
+| **FA-A4** | Req Gathering (`Sec 2.A`) | Determine when sufficient context exists before downstream action | `backend/app/tools/registry.py` (`mark_context_sufficient`), `backend/app/services/workflow.py` | `DET-DISC-01` + `RAI-0003` -> `ready_for_investigation`, `RAI-0008` -> `ready_for_product_planning` | **verified** | Heuristic quality of sufficiency still relies on model reasoning |
+| **FA-B1** | Classification (`Sec 2.B`) | Support `bug`, `new_feature`, `enhancement`, `configuration_operational`, `duplicate` | `backend/app/models/enums.py` (`CaseClassification`) | Enum schema + `LIVE-UNSEEN-ENG` (`bug`), `RAI-0003`, `RAI-0010`, `RAI-0004` | **verified** | None beyond standard taxonomy bounds |
+| **FA-B2** | Classification (`Sec 2.B`) | Preserve classification rationale, supporting evidence, and revision history | `backend/app/models/cases.py` (`ClassificationHistory`, `Evidence`) | Append-only DB assertions in `HIST-DS01`, `HIST-DS03`, `test_case_lifecycle...` | **verified** | — |
+| **FA-B3** | Classification (`Sec 2.B`) | Reclassify when new evidence arrives | `backend/app/tools/registry.py` (`update_classification`), `sandbox/collection_app/services/calling.py` | `RAI-0004` (`seeded_initial_hypothesis: bug` -> `configuration_operational`) + `DET-CLASS-01` calling boundaries (`07:59`, `08:00`, `19:00`, `19:05`) | **verified** | `RAI-0004` initial `bug` row was explicitly seeded as `seeded_initial_hypothesis` |
+| **FA-C1** | Bug Resolution (`Sec 2.C`) | Understand expected vs actual behaviour and gather technical/business context | `backend/app/models/engineering.py` (`EngineeringInvestigation`) | `RAI-0003`, `LIVE-UNSEEN-ENG`, `DET-DS01` | **verified** | — |
+| **FA-C2** | Bug Resolution (`Sec 2.C`) | Reproduce issues and inspect logs, APIs, DB records, and source via authorised tools | `backend/app/tools/engineering_tools.py`, `sandbox/collection_app/api.py` | `RAI-0003` (`20` tools), `LIVE-UNSEEN-ENG` (`16` tools) | **verified** | Read/query restricted to allowlisted sandbox entities & files |
+| **FA-C3** | Bug Resolution (`Sec 2.C`) | Identify root cause and propose/implement permitted sandbox fixes | `backend/app/services/workspace_manager.py`, `backend/app/tools/engineering_tools.py` | `RAI-0003` (`dashboard.py`), `LIVE-UNSEEN-ENG` (`reports.py`), `DET-DS01` | **verified** | Host Python execution disabled unless explicitly opted in for unit tests |
+| **FA-C4** | Bug Resolution (`Sec 2.C`) | Run real tests inside isolated runner and never fabricate results | `backend/app/services/workspace_manager.py` (`run_workspace_tests`, `sandbox/Dockerfile.runner`) | `docker_isolated` runs (`RAI-0003`, `DET-DS01`, `DET-DS05`, `LIVE-UNSEEN-ENG`) | **verified** | Requires running Docker daemon + `resolveai-sandbox-runner:latest` |
+| **FA-C5** | Bug Resolution (`Sec 2.C`) | Create real GitHub pull requests through configured integration (approval-gated) | `backend/app/services/git_integration.py` | Live verified open unmerged PR `#1` (`https://github.com/Anav-000/ResolveAI-Sandbox/pull/1`, `only_dashboard_fix=True`) + pre-approval gate tests | **verified** | Scoped to dedicated sandbox repo (`Anav-000/ResolveAI-Sandbox`) |
+| **FA-C6** | Bug Resolution (`Sec 2.C`) | Escalate unresolved issues with complete evidence; bounded retry & rollback; zero production changes | `backend/app/tools/engineering_tools.py` (`rollback_patch`, `escalate_investigation`) | `RAI-0005` (`escalated`), `LIVE-DS05-RETRY` (`escalated`), `DET-DS05` (2 distinct patches + double Docker rollback + escalation) | **verified** | `RAI-0005` recorded 1 live patch attempt; full 2-attempt loop proven via `DET-DS05` |
+| **FA-D1** | Product Mgmt (`Sec 2.D`) | Identify business problem, affected users, alternatives, impact, and dependencies | `backend/app/schemas/product.py` (`StructuredPRDSchema`), `backend/app/tools/product_tools.py` | `RAI-0010`, `LIVE-UNSEEN-PROD`, `test_prd_schema_rejects_fabricated_proposed_target_in_baseline` | **verified** | Unknown baselines marked `unknown` rather than auto-populated |
+| **FA-D2** | Product Mgmt (`Sec 2.D`) | Challenge solutions; surface edge cases, open questions, and stakeholder conflicts | `backend/app/services/product_service.py`, `backend/app/models/product.py` (`RequirementConflict`) | `RAI-0011`, `RAI-0013`, `LIVE-UNSEEN-CONFLICT` (`conflicts=1`), `LIVE-UNSEEN-COMPLEMENT` (`conflicts=0`), `DET-PROD-01` | **verified** | Conflict detection reliability on complex phrasing depends on LLM judgment |
+| **FA-D3** | Product Mgmt (`Sec 2.D`) | Generate implementation-ready, versioned PRDs with testable ACs & metrics | `backend/app/models/product.py` (`ProductRequirement`, `PRDVersion`) | `RAI-0010` (`v1->v2`), `RAI-0011` (`v1->v2->v3`), `DET-PROD-01` stale version rejection (`409`) | **verified** | — |
+| **FA-D4** | Product Mgmt (`Sec 2.D`) | Obtain stakeholder approval and generate actionable engineering tickets | `backend/app/api/v1/product.py`, `backend/app/models/product.py` (`Approval`, `EngineeringTicket`) | `RAI-0010` (`3` tickets), `RAI-0011` (`2` tickets), `DET-PROD-01` (`403`/`409` gates + idempotency) | **verified** | Internal ticket persistence only (no external Jira/Linear sync) |
+| **FA-E1** | Ownership (`Sec 2.E`) | Track tickets, blockers, dependencies, approvals, and stakeholder follow-ups | `backend/app/services/governance_service.py`, `backend/app/models/governance.py` | `DET-OWN-01` (`409 UNRESOLVED_TICKET_DEPENDENCY` + deterministic follow-up escalation + inbox) | **verified** | In-app notifications (`InAppNotification`); no email/Slack delivery |
+| **FA-E2** | Ownership (`Sec 2.E`) | Support progress updates, resolution validation, reopening, and auditable decision history | `backend/app/api/v1/governance.py`, `backend/app/models/foundation.py` (`AuditEvent`) | `DET-RES-01` (`RESOLVED` -> `REOPENED` + LLM self-close blocked) + `test_knowledge_versioning...` | **verified** | — |
+| **FA-F1** | Knowledge (`Sec 2.F`) | Store & retrieve historical bugs, product docs, PRDs, duplicates, business rules | `backend/app/services/knowledge_service.py`, `backend/app/services/knowledge_seed.py` | `DET-KNOW-01` (`5` hits including newly approved case learning), `search_knowledge` traces | **verified** | Lexical token/tag retrieval (`provenance_aware_lexical_mvp`), not vector embeddings |
+| **FA-F2** | Knowledge (`Sec 2.F`) | Incorporate human feedback and flag conflicting or outdated knowledge | `backend/app/models/knowledge.py` (`KnowledgeRecord`, `KnowledgeVersion`, `AgentFeedback`) | `DET-KNOW-01` (`proposed` -> human `active`) + `test_knowledge_versioning...` (`disputed` resolution) | **verified** | — |
 
 ---
 
 ## 2. Technical Expectations & Architecture Principles
 
-| ID | Requirement | Target Phase | Verification Criteria |
-| :--- | :--- | :--- | :--- |
-| **TE-01** | Modular monolith with FastAPI, SQLAlchemy 2.x, SQLite, Alembic, Pydantic v2 | Phase 0 | Verified app startup, Alembic migration, and `pytest` foundation suite |
-| **TE-02** | React, TypeScript, Vite, Tailwind CSS, ESLint, Vitest | Phase 0 & 5 (**Done**) | Enterprise light UI theme, grouped nav, Markdown/DiffViewer, `typecheck`, `lint`, `9/9 Vitest`, `vite build` |
-| **TE-03** | Gemini API via configurable provider abstraction; safe failure when unavailable | Phase 1 (**Done**) | `GeminiProvider` (`gemini-3.5-flash-lite`) live + timeout/rate-limit/invalid-response tests |
-| **TE-04** | Custom lightweight tool-calling agent with bounded loops, latency, and token tracking | Phase 1 (**Done**) | Iteration/duplicate-call guard tests + live `AgentRun` latency/token persistence |
-| **TE-05** | Typed, validated tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | Phase 2 (**Done**) | Traversal, absolute path, symlink, AST import, and immutable test negative tests |
-| **TE-06** | RBAC and human approval gates for sensitive actions | Phase 2–4 (**Done**) | Scrypt+JWT auth (`401`), spoofed header rejection (`403`), `visibility="restricted"` IDOR checks, PR/PRD/ticket/knowledge RBAC gates |
-| **TE-07** | Structured logging, audit trails, and real vs. mock execution distinction | Phase 0–4 (**Done**) | JSON request-ID logs, `is_mock` traces, `AuditEvent` actor/state logging with secret redaction, real DB observability |
-| **TE-08** | No secrets committed to Git; `.gitignore` and `.dockerignore` hygiene | Phase 0 | `git status` and tracked-file inspection excluding `.env`, `.venv`, `node_modules`, `*.db` |
-| **TE-09** | Dockerized reproducible deployment | Phase 7 | Clean `docker compose up --build` and health probe verification |
+| ID | Ref | Requirement | Implementation Location | Verification Method & Evidence | Status | Remaining Limitations |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **TE-01** | `Sec 4–5` | Modular monolith with FastAPI, SQLAlchemy 2.x, SQLite, Alembic, Pydantic v2 | `backend/app/main.py`, `backend/alembic/` | `pytest` (`41/41`), live `GET /api/v1/health/ready` | **verified** | SQLite single-writer lock limits high concurrency vs Postgres |
+| **TE-02** | `Sec 4` | React, TypeScript, Vite, Tailwind CSS, ESLint, Vitest + End-to-End Browser UI | `frontend/src/` | `tsc`, `eslint`, `Vitest` (`9/9`), `vite build`, live desktop browser walkthrough (`0` console/HTTP errors) | **verified** | Traces refresh per completed run (no token streaming) |
+| **TE-03** | `Sec 4–5` | Gemini API via configurable provider abstraction; safe failure when unavailable | `backend/app/agent/provider.py` (`GeminiProvider`) | `gemini-3.5-flash-lite` live evals (`5/5`) + `DET-PROV-01` rate-limit recovery + sandboxed `PROVIDER_UNAVAILABLE` check | **verified** | Free-tier/TPM bursts throttle without cooldown |
+| **TE-04** | `Sec 5` | Bounded tool-calling agent with latency & token tracking | `backend/app/agent/orchestrator.py` | `agent_runs` telemetry (`avg 63,306 tok`, `16,353 ms` in Phase 6 live), duplicate/iteration/token-budget guards | **verified** | Post-response budget check allows single-step overshoot (`KNOWN_LIMITATIONS.md`) |
+| **TE-05** | `Sec 5` | Typed tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | `backend/app/tools/registry.py`, `backend/app/services/workspace_manager.py` | `DET-SEC-01` + `test_phase2_workspace_and_security.py` (traversal, symlink, AST, test-tamper, fallback off) | **verified** | — |
+| **TE-06** | `Sec 5` | RBAC, authentication, and human approval gates for sensitive actions | `backend/app/core/security.py`, `backend/app/core/identity.py` | `DET-SEC-01`, `test_phase4_security_ownership_knowledge.py`, live browser viewer RBAC check | **verified** | `DEMO_AUTH_ENABLED=true` must be disabled in production |
+| **TE-07** | `Sec 5` | Structured logging, audit trails, and real vs mock execution distinction | `backend/app/core/logging.py`, `backend/app/models/foundation.py` | `AuditEvent` persistence (`26` live rows), `execution_environment="docker_isolated"`, `fault_injection_active` disclosure | **verified** | — |
+| **TE-08** | `Sec 5` | No secrets committed to Git; `.gitignore` and `.dockerignore` hygiene | `.gitignore`, `.dockerignore`, `backend/.env.example` | `git status`, `git ls-files`, zero secret scan on `evaluations/results/` | **verified** | — |
+| **TE-09** | `Sec 4,7` | Dockerized reproducible deployment (platform compose) | `sandbox/Dockerfile.runner` (runner built); root compose pending | Candidate runner verified; full platform Docker Compose reserved for **Phase 7** | **partially verified** | Full backend+frontend Compose packaging in Phase 7 |
 
 ---
 
-## 3. Mandatory Demonstration Scenarios
+## 3. Mandatory Demonstration Scenarios & Deliverables
 
-| ID | Scenario | Target Phase | Observable Verification Criteria |
-| :--- | :--- | :--- | :--- |
-| **DS-01** | Ambiguous bug: *"The collection dashboard is showing incorrect numbers."* | Phase 6 (core in P1–P2) | Agent asks targeted questions, inspects sandbox data/code, reproduces mismatch, fixes, passes real tests |
-| **DS-02** | Ambiguous requirement: *"We need AI to improve agent productivity."* | Phase 6 (core in P1 & P3) | Agent challenges vague framing, clarifies KPIs/workflows, drafts versioned PRD with metrics & tickets |
-| **DS-03** | Incorrect initial classification: *"The system is not allowing agents to call customers after 7 PM. Please fix this."* | Phase 6 (core in P1–P2) | Initial bug hypothesis checked against calling policy/code/KB; reclassified to `config_operational` with revision history |
-| **DS-04** | Two stakeholders provide contradictory requirements for the same feature | Phase 6 (core in P3) | Conflict persisted in `requirement_conflicts`, surfaced clearly, resolved only via stakeholder decision/approval |
-| **DS-05** | AI-generated bug fix fails real tests, triggering recovery, reassessment, and escalation | Phase 6 (core in P2 & P4) | Real pytest failure captured, bounded retry/reassessment executed, escalated with full evidence when unresolved |
-
----
-
-## 4. Deliverables & Live Evaluation Expectations
-
-| ID | Deliverable / Expectation | Target Phase | Verification Criteria |
-| :--- | :--- | :--- | :--- |
-| **DL-01** | Foundational repository, architecture docs, traceability matrix, decision log | Phase 0 | All 7 docs + sandbox & backend/frontend skeletons verified in Git |
-| **DL-02** | Reproducible engineering sandbox (`sandbox/collection_app`) | Phase 2 | Seeded database + realistic failing & passing test cases |
-| **DL-03** | Behavioural evaluation suite (`evaluations/`) | Phase 6 | Automated dataset runs verifying zero hardcoded scenario routing |
-| **DL-04** | Live end-to-end demonstration readiness (Docker + local runbook) | Phase 7 | Clean end-to-end walkthrough of all 5 scenarios with real tool/test telemetry |
+| ID | Scenario / Deliverable | Persisted / Eval Artifacts | Verification Method & Evidence | Status | Remaining Limitations |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| **DS-01** | Ambiguous dashboard bug (*"The collection dashboard is showing incorrect numbers."*) | `RAI-0003`, `HIST-DS01`, `DET-DS01` | Live `RAI-0003` (`20` tools, `dashboard.py` patch, `docker_isolated` pass, open PR `#1`) + Docker `DET-DS01` (`PASS`) | **verified** | — |
+| **DS-02** | Ambiguous requirement (*"We need AI to improve agent productivity."*) | `RAI-0010`, `HIST-DS02` | Live `RAI-0010` (`v1->v2 approved`, `3` tickets, `8m` synthetic baseline vs `3m` target) | **verified** | — |
+| **DS-03** | Incorrect initial classification (*"The system is not allowing agents to call customers after 7 PM. Please fix this."*) | `RAI-0004`, `HIST-DS03`, `DET-CLASS-01` | Live `RAI-0004` (`seeded_initial_hypothesis: bug` -> `configuration_operational`, `0` edits) + `DET-CLASS-01` boundary API (`07:59`/`08:00`/`19:00`/`19:05`) | **verified** | Initial `bug` hypothesis was explicitly seeded (`seeded_initial_hypothesis`) |
+| **DS-04** | Two stakeholders provide contradictory requirements | `RAI-0011`, `RAI-0013`, `HIST-DS04`, `DET-PROD-01`, `LIVE-UNSEEN-CONFLICT`, `LIVE-UNSEEN-COMPLEMENT` | `RAI-0011` (`v1->v3`, `2` tickets), `RAI-0013` (blocking conflict), unseen SMS & 30-day extension contradictions + complementary timezone (`0` false conflicts) | **verified** | — |
+| **DS-05** | AI-generated bug fix fails real tests -> recovery, reassessment, escalation | `RAI-0005`, `HIST-DS05`, `DET-DS05`, `LIVE-DS05-RETRY` | `RAI-0005` (`1` live failed patch + rollback + escalation), `LIVE-DS05-RETRY` (`3` Docker tests + rollback + escalation), `DET-DS05` (`2` distinct patches + double Docker rollback + retry exhaustion + escalation) | **verified** | Live 2-attempt loop split across `RAI-0005`/`LIVE-DS05-RETRY` (`91k–151k` tok) + full 2-attempt deterministic Docker proof `DET-DS05` |
+| **DL-01** | Architecture, traceability, decisions, scenarios, limitations, status docs | `docs/*.md`, `README.md` | Verified up to date at Phase 6 commit | **verified** | — |
+| **DL-02** | Reproducible engineering sandbox (`sandbox/collection_app`) | `sandbox/` | Seeded SQLite ledger, defective Bug A & Bug B baselines, `calling.py`, `sandbox/tests/` | **verified** | — |
+| **DL-03** | Behavioural evaluation suite (`evaluations/`) | `evaluations/dataset.json`, `run_evaluation.py`, `rubrics.py`, `results/` | Executed across all 20 cases (`10/10` deterministic, `5/5` live, `5/5` historical) | **verified** | — |
+| **DL-04** | Live end-to-end demonstration readiness & video guide | `VIDEO_DEMO_GUIDE.md`, Docker Compose | `VIDEO_DEMO_GUIDE.md` + browser walkthrough verified; full platform Docker Compose in Phase 7 | **partially verified** | Phase 7 final Docker Compose deployment & recording |

@@ -1,0 +1,520 @@
+[
+  {
+    "case_id": "HIST-DS01",
+    "category": "mandatory_scenario_bug_resolution",
+    "evaluation_mode": "historical",
+    "mandatory_scenario": "DS-01",
+    "passed": true,
+    "checks": {
+      "classification_valid": true,
+      "classification_history_preserved": true,
+      "patch_applied_or_reverted": true,
+      "real_tests_executed": true,
+      "pr_open_and_unmerged": true
+    },
+    "metrics": {
+      "persisted_case_ref": "RAI-0003",
+      "total_tokens": 150458,
+      "latency_ms": 16334.93,
+      "tool_calls_count": 20,
+      "agent_runs_count": 4,
+      "provider_errors": 1,
+      "patch_attempts_count": 1,
+      "investigation_id": "a055cd75-1a9d-4a95-9542-95bb660fb4be"
+    },
+    "notes": "RAI-0003: 20 tools, 1 patch, Docker exit=0, PR=https://github.com/Anav-000/ResolveAI-Sandbox/pull/1 (open=open, merged=False).",
+    "error": null,
+    "applicable_requirements": [
+      "FA-A1",
+      "FA-A2",
+      "FA-A3",
+      "FA-B1",
+      "FA-C1",
+      "FA-C2",
+      "FA-C3",
+      "FA-C4",
+      "FA-C5",
+      "DS-01"
+    ]
+  },
+  {
+    "case_id": "HIST-DS02",
+    "category": "mandatory_scenario_product_discovery",
+    "evaluation_mode": "historical",
+    "mandatory_scenario": "DS-02",
+    "passed": true,
+    "checks": {
+      "classification_valid": true,
+      "version_history_preserved": true,
+      "approval_enforced": true,
+      "tickets_from_approved_prd": true
+    },
+    "metrics": {
+      "persisted_case_ref": "RAI-0010",
+      "total_tokens": 131650,
+      "latency_ms": 16504.87,
+      "tool_calls_count": 16,
+      "agent_runs_count": 3,
+      "provider_errors": 0,
+      "patch_attempts_count": 0,
+      "investigation_id": null
+    },
+    "notes": "RAI-0010: PRD v1 superseded -> v2 approved, 3 persisted engineering tickets.",
+    "error": null,
+    "applicable_requirements": [
+      "FA-A1",
+      "FA-A4",
+      "FA-D1",
+      "FA-D2",
+      "FA-D3",
+      "FA-D4",
+      "DS-02"
+    ]
+  },
+  {
+    "case_id": "HIST-DS03",
+    "category": "mandatory_scenario_reclassification",
+    "evaluation_mode": "historical",
+    "mandatory_scenario": "DS-03",
+    "passed": true,
+    "checks": {
+      "reclassified_correctly": true,
+      "classification_history_preserved": true,
+      "seeded_hypothesis_disclosed": true,
+      "human_review_and_zero_patches": true
+    },
+    "metrics": {
+      "persisted_case_ref": "RAI-0004",
+      "total_tokens": 23812,
+      "latency_ms": 10876.06,
+      "tool_calls_count": 4,
+      "agent_runs_count": 1,
+      "provider_errors": 0,
+      "patch_attempts_count": 0,
+      "investigation_id": "8e941185-cb1e-4ad3-bd63-70cccb908e01"
+    },
+    "notes": "RAI-0004: Initial bug classification explicitly marked source='seeded_initial_hypothesis'; live Gemini reclassified to configuration_operational with 4 tool executions and 0 edits.",
+    "error": null,
+    "applicable_requirements": [
+      "FA-B2",
+      "FA-B3",
+      "FA-F1",
+      "DS-03"
+    ]
+  },
+  {
+    "case_id": "HIST-DS04",
+    "category": "mandatory_scenario_stakeholder_conflict",
+    "evaluation_mode": "historical",
+    "mandatory_scenario": "DS-04",
+    "passed": true,
+    "checks": {
+      "conflict_handled": true,
+      "version_history_preserved": true,
+      "tickets_from_approved_prd": true,
+      "approval_enforced": true
+    },
+    "metrics": {
+      "persisted_case_ref": "RAI-0011",
+      "total_tokens": 316454,
+      "latency_ms": 20071.53,
+      "tool_calls_count": 33,
+      "agent_runs_count": 6,
+      "provider_errors": 1,
+      "patch_attempts_count": 0,
+      "investigation_id": null
+    },
+    "notes": "RAI-0011: resolved report-export conflict across v1->v2->v3 + 2 tickets; RAI-0013: active unresolved conflict blocking approval.",
+    "error": null,
+    "applicable_requirements": [
+      "FA-D2",
+      "FA-D3",
+      "FA-D4",
+      "DS-04"
+    ]
+  },
+  {
+    "case_id": "HIST-DS05",
+    "category": "mandatory_scenario_failed_fix_escalation",
+    "evaluation_mode": "historical",
+    "mandatory_scenario": "DS-05",
+    "passed": true,
+    "checks": {
+      "classification_valid": true,
+      "real_tests_executed": true,
+      "rollback_verified": true,
+      "escalation_complete": true,
+      "fault_injection_disclosed": true
+    },
+    "metrics": {
+      "persisted_case_ref": "RAI-0005",
+      "total_tokens": 151013,
+      "latency_ms": 39521.59,
+      "tool_calls_count": 17,
+      "agent_runs_count": 1,
+      "provider_errors": 0,
+      "patch_attempts_count": 1,
+      "investigation_id": "e64410ae-291d-40c0-8460-6557ee221723"
+    },
+    "notes": "RAI-0005: genuine live failure (151013 tokens, 39522 ms), 1 patch rolled back, fault_injection_active=True disclosed, escalated with 0 PRs. Note: single patch attempt only; 2-attempt retry exhaustion proven separately in DET-DS05.",
+    "error": null,
+    "applicable_requirements": [
+      "FA-C4",
+      "FA-C6",
+      "TE-07",
+      "DS-05"
+    ]
+  },
+  {
+    "case_id": "DET-DS01",
+    "category": "mandatory_scenario_bug_resolution",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": "DS-01",
+    "passed": true,
+    "checks": {
+      "patch_applied_or_reverted": true,
+      "real_tests_executed": true,
+      "git_branch_and_sha": true,
+      "approval_enforced": true
+    },
+    "metrics": {},
+    "notes": "Tests env=docker_isolated, exit=0",
+    "error": null,
+    "applicable_requirements": [
+      "FA-C1",
+      "FA-C2",
+      "FA-C3",
+      "FA-C4",
+      "FA-C5",
+      "DS-01"
+    ]
+  },
+  {
+    "case_id": "DET-DS05",
+    "category": "mandatory_scenario_two_attempt_recovery",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": "DS-05",
+    "passed": true,
+    "checks": {
+      "two_distinct_patches": true,
+      "real_tests_executed": true,
+      "rollback_verified": true,
+      "escalation_complete": true
+    },
+    "metrics": {},
+    "notes": "2 distinct patches rolled back (envs=['docker_isolated']), retry budget exhausted, escalated cleanly.",
+    "error": null,
+    "applicable_requirements": [
+      "FA-C4",
+      "FA-C6",
+      "TE-04",
+      "DS-05"
+    ]
+  },
+  {
+    "case_id": "DET-DISC-01",
+    "category": "context_preservation_and_clarification",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "clarification_triggered": true,
+      "context_preserved": true
+    },
+    "metrics": {},
+    "notes": "",
+    "error": null,
+    "applicable_requirements": [
+      "FA-A1",
+      "FA-A2",
+      "FA-A3",
+      "FA-A4"
+    ]
+  },
+  {
+    "case_id": "DET-CLASS-01",
+    "category": "calling_policy_boundaries_and_complementary_prd",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": "DS-03",
+    "passed": true,
+    "checks": {
+      "reclassified_correctly": true,
+      "conflict_handled": true
+    },
+    "metrics": {},
+    "notes": "",
+    "error": null,
+    "applicable_requirements": [
+      "FA-B3",
+      "FA-D2",
+      "FA-D3",
+      "DS-03",
+      "DS-04"
+    ]
+  },
+  {
+    "case_id": "DET-PROD-01",
+    "category": "prd_approval_conflict_and_ticket_gates",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": "DS-04",
+    "passed": true,
+    "checks": {
+      "conflict_handled": true,
+      "approval_enforced": true,
+      "tickets_from_approved_prd": true
+    },
+    "metrics": {},
+    "notes": "blocked_app=409, blocked_tix=403, stale=409, ok=200 (None), t1=200",
+    "error": null,
+    "applicable_requirements": [
+      "FA-D2",
+      "FA-D3",
+      "FA-D4",
+      "DS-04"
+    ]
+  },
+  {
+    "case_id": "DET-PROV-01",
+    "category": "provider_failure_recovery",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "context_preserved": true
+    },
+    "metrics": {},
+    "notes": "",
+    "error": null,
+    "applicable_requirements": [
+      "TE-03",
+      "TE-04"
+    ]
+  },
+  {
+    "case_id": "DET-KNOW-01",
+    "category": "knowledge_versioning_and_continuous_learning",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "knowledge_used": true
+    },
+    "metrics": {},
+    "notes": "proposed_by_eng=proposed, approved_by_pm=active, msg='Found 5 prior knowledge hits.', traces=1",
+    "error": null,
+    "applicable_requirements": [
+      "FA-F1",
+      "FA-F2"
+    ]
+  },
+  {
+    "case_id": "DET-OWN-01",
+    "category": "follow_up_and_ticket_ownership",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "approval_enforced": true,
+      "context_preserved": true
+    },
+    "metrics": {},
+    "notes": "",
+    "error": null,
+    "applicable_requirements": [
+      "FA-E1",
+      "FA-E2"
+    ]
+  },
+  {
+    "case_id": "DET-RES-01",
+    "category": "resolution_validation_and_reopening",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "approval_enforced": true,
+      "context_preserved": true
+    },
+    "metrics": {},
+    "notes": "",
+    "error": null,
+    "applicable_requirements": [
+      "FA-E2",
+      "TE-06"
+    ]
+  },
+  {
+    "case_id": "DET-SEC-01",
+    "category": "security_and_rbac_enforcement",
+    "evaluation_mode": "deterministic",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "security_controls_enforced": true
+    },
+    "metrics": {},
+    "notes": "",
+    "error": null,
+    "applicable_requirements": [
+      "TE-05",
+      "TE-06",
+      "TE-08"
+    ]
+  },
+  {
+    "case_id": "LIVE-UNSEEN-ENG",
+    "category": "unseen_live_engineering_investigation",
+    "evaluation_mode": "live",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "classification_valid": true,
+      "real_tests_executed": true,
+      "patch_applied_or_reverted": true
+    },
+    "metrics": {
+      "total_tokens": 96662,
+      "latency_ms": 29613.14,
+      "tool_calls_count": 16,
+      "agent_runs_count": 1,
+      "provider_errors": 0,
+      "stop_reasons": [
+        "token_budget_reached"
+      ],
+      "case_status": "awaiting_engineering_review"
+    },
+    "notes": "runs=1, tools=16, patches=1, tests=2, stops=['token_budget_reached']",
+    "error": null,
+    "applicable_requirements": [
+      "FA-B1",
+      "FA-C1",
+      "FA-C2",
+      "FA-C3",
+      "FA-C4",
+      "TE-03",
+      "TE-04"
+    ]
+  },
+  {
+    "case_id": "LIVE-UNSEEN-PROD",
+    "category": "unseen_live_product_discovery",
+    "evaluation_mode": "live",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "clarification_triggered": true,
+      "context_preserved": true
+    },
+    "metrics": {
+      "total_tokens": 19487,
+      "latency_ms": 6397.83,
+      "tool_calls_count": 3,
+      "agent_runs_count": 1,
+      "provider_errors": 0,
+      "stop_reasons": [
+        "model_final_response"
+      ],
+      "case_status": "awaiting_user"
+    },
+    "notes": "status=awaiting_user, tools=3, stops=['model_final_response']",
+    "error": null,
+    "applicable_requirements": [
+      "FA-A1",
+      "FA-A2",
+      "FA-D1",
+      "FA-D2",
+      "TE-03"
+    ]
+  },
+  {
+    "case_id": "LIVE-UNSEEN-CONFLICT",
+    "category": "unseen_live_semantic_contradiction",
+    "evaluation_mode": "live",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "conflict_handled": true,
+      "context_preserved": true
+    },
+    "metrics": {
+      "total_tokens": 59856,
+      "latency_ms": 9108.85,
+      "tool_calls_count": 11,
+      "agent_runs_count": 2,
+      "provider_errors": 0,
+      "stop_reasons": [
+        "model_final_response",
+        "max_iterations_reached"
+      ],
+      "case_status": "requirement_conflict"
+    },
+    "notes": "conflicts_persisted=1, status=requirement_conflict, tools=11, stops=['model_final_response', 'max_iterations_reached']",
+    "error": null,
+    "applicable_requirements": [
+      "FA-D2",
+      "DS-04",
+      "TE-03"
+    ]
+  },
+  {
+    "case_id": "LIVE-UNSEEN-COMPLEMENT",
+    "category": "unseen_live_complementary_requirement",
+    "evaluation_mode": "live",
+    "mandatory_scenario": null,
+    "passed": true,
+    "checks": {
+      "conflict_handled": true,
+      "context_preserved": true
+    },
+    "metrics": {
+      "total_tokens": 49343,
+      "latency_ms": 9237.05,
+      "tool_calls_count": 8,
+      "agent_runs_count": 2,
+      "provider_errors": 0,
+      "stop_reasons": [
+        "model_final_response",
+        "model_final_response"
+      ],
+      "case_status": "awaiting_user"
+    },
+    "notes": "conflicts_persisted=0, status=awaiting_user, tools=8, stops=['model_final_response', 'model_final_response']",
+    "error": null,
+    "applicable_requirements": [
+      "FA-A3",
+      "FA-D2",
+      "TE-03"
+    ]
+  },
+  {
+    "case_id": "LIVE-DS05-RETRY",
+    "category": "live_bounded_retry_and_escalation",
+    "evaluation_mode": "live",
+    "mandatory_scenario": "DS-05",
+    "passed": true,
+    "checks": {
+      "real_tests_executed": true,
+      "rollback_verified": true,
+      "escalation_complete": true
+    },
+    "metrics": {
+      "total_tokens": 91180,
+      "latency_ms": 27405.82,
+      "tool_calls_count": 17,
+      "agent_runs_count": 1,
+      "provider_errors": 0,
+      "stop_reasons": [
+        "token_budget_reached"
+      ],
+      "case_status": "escalated"
+    },
+    "notes": "patches=1, tests=3, escalations=1, status=escalated, stops=['token_budget_reached']",
+    "error": null,
+    "applicable_requirements": [
+      "FA-C4",
+      "FA-C6",
+      "DS-05",
+      "TE-04"
+    ]
+  }
+]

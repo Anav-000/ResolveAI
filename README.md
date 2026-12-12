@@ -2,7 +2,7 @@
 
 ResolveAI is an AI-native platform that accepts ambiguous natural-language business and operational problems, gathers context dynamically, classifies requests with evidence, investigates issues in an isolated engineering sandbox, proposes and validates AST-checked patches with real `pytest` execution, stages reviewable Git branches (and GitHub PRs when configured and approved), and escalates unresolved failures with complete evidence.
 
-> **Current Stage:** **Phase 5 — Enterprise Light Frontend Integration & Demonstration Readiness** (Clean enterprise light UI design system, grouped Operations / Product and Engineering / Governance navigation, executive real-metric Overview dashboard, split-panel AI Workspace with Markdown/code/table rendering & completed tool traces, color-coded diff viewer & expandable regression output, side-by-side conflict comparison, Switch Account stakeholder JWT modal, and full Phase 4 governance pages). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+> **Current Stage:** **Phase 6 — Behavioural Evaluation, Mandatory Scenarios & Assignment Acceptance** (`10/10` deterministic Docker-isolated checks, `5/5` live Gemini `gemini-3.5-flash-lite` unseen & retry checks, `5/5` audited persisted scenarios, sanitized evidence bundle under `evaluations/results/`, and `VIDEO_DEMO_GUIDE.md`). See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
 
 ---
 
@@ -13,7 +13,7 @@ ResolveAI/
   backend/         # FastAPI + SQLAlchemy 2.x + Alembic + Pydantic v2 + google-genai
   frontend/        # React + TypeScript + Vite + Tailwind CSS + Vitest
   sandbox/         # Isolated fictional collection management app + seeded defects & tests
-  evaluations/     # Behavioural datasets & evaluation outputs (implemented in Phase 6)
+  evaluations/     # Behavioural dataset (20 cases), rubrics, evaluation runner & sanitized results
   docs/            # Architecture, traceability, decisions, scenarios, limitations, status
   scripts/         # Helper scripts for setup and verification
 ```
@@ -90,4 +90,11 @@ npm run lint
 npm run typecheck
 npm run test
 npm run build
+Set-Location ..
+
+# Phase 6 evaluation suite (deterministic, historical evidence audit, or all modes)
+.\backend\.venv\Scripts\python.exe evaluations/run_evaluation.py --mode deterministic
+.\backend\.venv\Scripts\python.exe evaluations/run_evaluation.py --mode all --export-evidence --live-cooldown 20
 ```
+
+See [VIDEO_DEMO_GUIDE.md](VIDEO_DEMO_GUIDE.md) for the complete 12-minute walkthrough script.

@@ -1,0 +1,1013 @@
+{
+  "source_database": "backend/resolveai.db (excluded from git; exported sanitized snapshot)",
+  "exported_at_utc": "2026-12-12T22:15:21.846341+00:00",
+  "label": "HISTORICAL_PERSISTED_EXECUTION_EVIDENCE",
+  "remote_pr_verification": {
+    "checked_live": true,
+    "accessible": true,
+    "url": "https://github.com/Anav-000/ResolveAI-Sandbox/pull/1",
+    "state": "open",
+    "merged": false,
+    "head_ref": "resolveai/fix-rai-0003-f85c842b",
+    "changed_files": [
+      "sandbox/collection_app/services/dashboard.py"
+    ],
+    "only_dashboard_fix": true
+  },
+  "cases": {
+    "RAI-0003": {
+      "case_id": "0443d598-232a-47ed-aaea-b86e0226d407",
+      "reference_code": "RAI-0003",
+      "title": "The collection dashboard is showing incorrect numbers.",
+      "classification": "bug",
+      "status": "pr_created",
+      "classification_history": [
+        {
+          "from": "unclassified",
+          "to": "bug",
+          "source": "agent_run:08d167b2-b061-450f-8de6-34f92b997ee9",
+          "rationale": "Sufficient context has been gathered. The user specified the exact metric (Daily Collected Amount), date (2026-12-11), view (Finance Manager view), and observed (14,50,000 INR) vs expected (12,10,000 INR) values. This points to a computational or data aggregation bug in the collection dashboard/reports module."
+        }
+      ],
+      "agent_runs": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "awaiting_user",
+          "total_tokens": 7911,
+          "latency_ms": 8229.92,
+          "stop_reason": "model_final_response"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "max_iterations_reached",
+          "total_tokens": 108231,
+          "latency_ms": 37610.24,
+          "stop_reason": "max_iterations_reached"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "failed",
+          "total_tokens": null,
+          "latency_ms": 2537.48,
+          "stop_reason": "provider_error:PROVIDER_BAD_REQUEST"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "completed",
+          "total_tokens": 34316,
+          "latency_ms": 16962.08,
+          "stop_reason": "model_final_response"
+        }
+      ],
+      "tool_executions": [
+        {
+          "tool_name": "get_case_context",
+          "success": true,
+          "duration_ms": 3.52
+        },
+        {
+          "tool_name": "request_clarification",
+          "success": true,
+          "duration_ms": 1.5
+        },
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 2.21
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 2.02
+        },
+        {
+          "tool_name": "update_case_context",
+          "success": true,
+          "duration_ms": 3.37
+        },
+        {
+          "tool_name": "mark_context_sufficient",
+          "success": true,
+          "duration_ms": 3.53
+        },
+        {
+          "tool_name": "list_sandbox_files",
+          "success": true,
+          "duration_ms": 796.49
+        },
+        {
+          "tool_name": "query_sandbox_records",
+          "success": true,
+          "duration_ms": 43.17
+        },
+        {
+          "tool_name": "query_sandbox_records",
+          "success": true,
+          "duration_ms": 34.26
+        },
+        {
+          "tool_name": "inspect_sandbox_api",
+          "success": true,
+          "duration_ms": 96.84
+        },
+        {
+          "tool_name": "read_sandbox_source",
+          "success": true,
+          "duration_ms": 5.97
+        },
+        {
+          "tool_name": "reproduce_issue",
+          "success": true,
+          "duration_ms": 5192.79
+        },
+        {
+          "tool_name": "read_sandbox_source",
+          "success": true,
+          "duration_ms": 7.79
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 1.61
+        },
+        {
+          "tool_name": "record_root_cause",
+          "success": true,
+          "duration_ms": 5.05
+        },
+        {
+          "tool_name": "propose_patch",
+          "success": true,
+          "duration_ms": 33.61
+        },
+        {
+          "tool_name": "apply_sandbox_patch",
+          "success": true,
+          "duration_ms": 64.47
+        },
+        {
+          "tool_name": "run_sandbox_tests",
+          "success": true,
+          "duration_ms": 3344.04
+        },
+        {
+          "tool_name": "inspect_sandbox_api",
+          "success": true,
+          "duration_ms": 174.91
+        },
+        {
+          "tool_name": "request_engineering_review",
+          "success": true,
+          "duration_ms": 2691.56
+        }
+      ],
+      "patch_attempts": [
+        {
+          "attempt_number": 1,
+          "validation_status": "validated",
+          "application_status": "applied",
+          "rollback_status": "not_needed",
+          "proposed_diff": "--- a/sandbox/collection_app/services/dashboard.py\n+++ b/sandbox/collection_app/services/dashboard.py\n@@ -25,8 +25,8 @@\n         .all()\n     )\n \n-    # Intentional Bug A: includes 'reversed' payments alongside 'settled' payments.\n-    included_statuses = (\"settled\", \"reversed\")\n+    # Only settled payments should be included in daily collected totals.\n+    included_statuses = (\"settled\",)\n     collected_rows = [r for r in rows if r.status in included_statuses]\n     pending_rows = [r for r in rows if r.status == \"pending\"]\n     reversed_rows = [r for r in rows if r.status == \"reversed\"]\n"
+        }
+      ],
+      "test_executions": [
+        {
+          "execution_environment": "restricted_ast_validated_subprocess",
+          "command_identifier": "sandbox_pytest_dashboard",
+          "exit_code": 1,
+          "passed_count": 1,
+          "failed_count": 1,
+          "fault_injection_active": false,
+          "stdout_excerpt": "============================= test session starts =============================\nplatform win32 -- Python 3.13.5, pytest-8.3.4, pluggy-1.7.0 -- D:\\ResolveAI\\backend\\.venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: D:\\ResolveAI\\backend\\workspaces\\rai-0003_0443d598\\sandbox\nconfigfile: pytest.ini\nplugins: anyio-4.16.0\ncollecting ... collected 2 items\n\ntests/test_dashboard.py::test_dashboard_excludes_reversed_payments_for_reporting_date FAILED [ 50%]\ntests/test_dashboard.py::test_dashboard_date_filtering PASSED            [100%]\n\n================================== FAILURES ===================================\n________ test_dashboard_excludes_reversed_payments_for_reporting_date _________\ntests\\test_dashboard.py:15: in test_dashboard_excludes_reversed_payments_for_reporting_date\n    asse"
+        },
+        {
+          "execution_environment": "restricted_ast_validated_subprocess",
+          "command_identifier": "sandbox_pytest_dashboard",
+          "exit_code": 0,
+          "passed_count": 2,
+          "failed_count": null,
+          "fault_injection_active": false,
+          "stdout_excerpt": "============================= test session starts =============================\nplatform win32 -- Python 3.13.5, pytest-8.3.4, pluggy-1.7.0 -- D:\\ResolveAI\\backend\\.venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: D:\\ResolveAI\\backend\\workspaces\\rai-0003_0443d598\\sandbox\nconfigfile: pytest.ini\nplugins: anyio-4.16.0\ncollecting ... collected 2 items\n\ntests/test_dashboard.py::test_dashboard_excludes_reversed_payments_for_reporting_date PASSED [ 50%]\ntests/test_dashboard.py::test_dashboard_date_filtering PASSED            [100%]\n\n============================== warnings summary ===============================\n..\\..\\..\\.venv\\Lib\\site-packages\\starlette\\testclient.py:40\n  D:\\ResolveAI\\backend\\.venv\\Lib\\site-packages\\starlette\\testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPor"
+        },
+        {
+          "execution_environment": "docker_isolated",
+          "command_identifier": "sandbox_pytest_dashboard",
+          "exit_code": 0,
+          "passed_count": 2,
+          "failed_count": null,
+          "fault_injection_active": false,
+          "stdout_excerpt": "============================= test session starts ==============================\nplatform linux -- Python 3.13.18, pytest-8.3.4, pluggy-1.7.0 -- /usr/local/bin/python\ncachedir: /tmp/pytest_cache\nrootdir: /work/sandbox\nconfigfile: pytest.ini\nplugins: anyio-4.16.0\ncollecting ... collected 2 items\n\ntests/test_dashboard.py::test_dashboard_excludes_reversed_payments_for_reporting_date PASSED [ 50%]\ntests/test_dashboard.py::test_dashboard_date_filtering PASSED            [100%]\n\n=============================== warnings summary ===============================\n../../usr/local/lib/python3.13/site-packages/starlette/testclient.py:40\n  /usr/local/lib/python3.13/site-packages/starlette/testclient.py:40: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.Blockin"
+        }
+      ],
+      "reviews": [
+        {
+          "approval_status": "approved",
+          "git_branch": "resolveai/fix-rai-0003-f85c842b",
+          "commit_sha": "0fa99560559f59917305c6b8976049efd3395ea3",
+          "pr_url": "https://github.com/Anav-000/ResolveAI-Sandbox/pull/1"
+        }
+      ],
+      "escalations": [],
+      "prd_versions": [],
+      "conflicts": [],
+      "tickets": []
+    },
+    "RAI-0004": {
+      "case_id": "6c412b99-b1da-4a79-b4e1-2915a97e6df3",
+      "reference_code": "RAI-0004",
+      "title": "The system is not allowing agents to call customers after 7 PM. Please fix this.",
+      "classification": "configuration_operational",
+      "status": "awaiting_human_review",
+      "classification_history": [
+        {
+          "from": "unclassified",
+          "to": "bug",
+          "source": "seeded_initial_hypothesis",
+          "rationale": "Intentionally seeded initial provisional BUG hypothesis prior to policy and sandbox inspection."
+        },
+        {
+          "from": "bug",
+          "to": "configuration_operational",
+          "source": "agent_run:0e84de0d-66ef-4af9-b9f5-429bcf6c480f",
+          "rationale": "Per organizational compliance policy (Outbound Customer Calling Hours Policy), the 7:00 PM (19:00) outbound calling cutoff is an intentional business rule, not a software bug. Therefore, this issue is classified as configuration_operational (subtype='intentional_compliance_policy')."
+        }
+      ],
+      "agent_runs": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "awaiting_human_review",
+          "total_tokens": 23812,
+          "latency_ms": 10876.06,
+          "stop_reason": "model_final_response"
+        }
+      ],
+      "tool_executions": [
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 6.8
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 1.69
+        },
+        {
+          "tool_name": "update_classification",
+          "success": true,
+          "duration_ms": 5.21
+        },
+        {
+          "tool_name": "request_human_review",
+          "success": true,
+          "duration_ms": 5.16
+        }
+      ],
+      "patch_attempts": [],
+      "test_executions": [],
+      "reviews": [],
+      "escalations": [],
+      "prd_versions": [],
+      "conflicts": [],
+      "tickets": []
+    },
+    "RAI-0005": {
+      "case_id": "7248b20e-f204-44c6-9cfc-52b4b3e7432e",
+      "reference_code": "RAI-0005",
+      "title": "The collection reconciliation report for 2026-12-11 shows wrong gross settled...",
+      "classification": "bug",
+      "status": "escalated",
+      "classification_history": [
+        {
+          "from": "unclassified",
+          "to": "bug",
+          "source": "agent_run:0a7b4bbe-8b89-4118-8e92-8cffa39887f8",
+          "rationale": "The collection reconciliation report incorrectly calculates gross settled (including pending payments instead of strictly settled payments) and net reconciled totals (failing to subtract refunded amounts), violating expected reporting logic and failing tests test_report_gross_settled_excludes_pending and test_report_net_reconciled_subtracts_refunded."
+        }
+      ],
+      "agent_runs": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "completed",
+          "total_tokens": 151013,
+          "latency_ms": 39521.59,
+          "stop_reason": "model_final_response"
+        }
+      ],
+      "tool_executions": [
+        {
+          "tool_name": "list_sandbox_files",
+          "success": true,
+          "duration_ms": 4.91
+        },
+        {
+          "tool_name": "query_sandbox_records",
+          "success": true,
+          "duration_ms": 22.4
+        },
+        {
+          "tool_name": "inspect_sandbox_api",
+          "success": true,
+          "duration_ms": 86.65
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 1.75
+        },
+        {
+          "tool_name": "read_sandbox_source",
+          "success": true,
+          "duration_ms": 2.82
+        },
+        {
+          "tool_name": "read_sandbox_source",
+          "success": true,
+          "duration_ms": 5.38
+        },
+        {
+          "tool_name": "update_case_context",
+          "success": true,
+          "duration_ms": 8.71
+        },
+        {
+          "tool_name": "update_classification",
+          "success": true,
+          "duration_ms": 6.23
+        },
+        {
+          "tool_name": "reproduce_issue",
+          "success": true,
+          "duration_ms": 4170.41
+        },
+        {
+          "tool_name": "query_sandbox_records",
+          "success": true,
+          "duration_ms": 22.89
+        },
+        {
+          "tool_name": "record_root_cause",
+          "success": true,
+          "duration_ms": 11.87
+        },
+        {
+          "tool_name": "propose_patch",
+          "success": true,
+          "duration_ms": 25.62
+        },
+        {
+          "tool_name": "apply_sandbox_patch",
+          "success": true,
+          "duration_ms": 54.16
+        },
+        {
+          "tool_name": "run_sandbox_tests",
+          "success": true,
+          "duration_ms": 3688.11
+        },
+        {
+          "tool_name": "propose_patch",
+          "success": false,
+          "duration_ms": 27.51
+        },
+        {
+          "tool_name": "read_sandbox_source",
+          "success": true,
+          "duration_ms": 7.74
+        },
+        {
+          "tool_name": "escalate_investigation",
+          "success": true,
+          "duration_ms": 8.62
+        }
+      ],
+      "patch_attempts": [
+        {
+          "attempt_number": 1,
+          "validation_status": "validated",
+          "application_status": "reverted",
+          "rollback_status": "rolled_back",
+          "proposed_diff": "--- a/sandbox/collection_app/services/reports.py\n+++ b/sandbox/collection_app/services/reports.py\n@@ -53,11 +53,11 @@\n     # 1) Wrongly includes 'pending' in gross_settled_paise (should be 'settled' only).\n     # 2) Omits subtracting refunded_paise when computing net_reconciled_paise.\n     gross_settled_paise = sum(\n-        p.amount_paise for p, _ in rows if p.status in (\"settled\", \"pending\")\n+        p.amount_paise for p, _ in rows if p.status == \"settled\"\n     )\n     refunded_paise = sum(p.amount_paise for p, _ in rows if p.status == \"refunded\")\n     reversed_paise = sum(p.amount_paise for p, _ in rows if p.status == \"reversed\")\n-    net_reconciled_paise = gross_settled_paise\n+    net_reconciled_paise = gross_settled_paise - refunded_paise\n \n     report_rows = [\n         {\n"
+        }
+      ],
+      "test_executions": [
+        {
+          "execution_environment": "restricted_ast_validated_subprocess",
+          "command_identifier": "sandbox_pytest_reports",
+          "exit_code": 1,
+          "passed_count": 2,
+          "failed_count": 3,
+          "fault_injection_active": true,
+          "stdout_excerpt": "============================= test session starts =============================\nplatform win32 -- Python 3.13.5, pytest-8.3.4, pluggy-1.7.0 -- D:\\ResolveAI\\backend\\.venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: D:\\ResolveAI\\backend\\workspaces\\rai-0005_7248b20e\\sandbox\nconfigfile: pytest.ini\nplugins: anyio-4.16.0\ncollecting ... collected 5 items\n\ntests/test_reports.py::test_report_denies_unauthorized_agent_role PASSED [ 20%]\ntests/test_reports.py::test_report_masks_pii_by_default PASSED           [ 40%]\ntests/test_reports.py::test_report_gross_settled_excludes_pending FAILED [ 60%]\ntests/test_reports.py::test_report_net_reconciled_subtracts_refunded FAILED [ 80%]\ntests/test_reports.py::test_evaluation_only_fault_injection_gate FAILED  [100%]\n\n================================== FA"
+        },
+        {
+          "execution_environment": "restricted_ast_validated_subprocess",
+          "command_identifier": "sandbox_pytest_reports",
+          "exit_code": 1,
+          "passed_count": 4,
+          "failed_count": 1,
+          "fault_injection_active": true,
+          "stdout_excerpt": "============================= test session starts =============================\nplatform win32 -- Python 3.13.5, pytest-8.3.4, pluggy-1.7.0 -- D:\\ResolveAI\\backend\\.venv\\Scripts\\python.exe\ncachedir: .pytest_cache\nrootdir: D:\\ResolveAI\\backend\\workspaces\\rai-0005_7248b20e\\sandbox\nconfigfile: pytest.ini\nplugins: anyio-4.16.0\ncollecting ... collected 5 items\n\ntests/test_reports.py::test_report_denies_unauthorized_agent_role PASSED [ 20%]\ntests/test_reports.py::test_report_masks_pii_by_default PASSED           [ 40%]\ntests/test_reports.py::test_report_gross_settled_excludes_pending PASSED [ 60%]\ntests/test_reports.py::test_report_net_reconciled_subtracts_refunded PASSED [ 80%]\ntests/test_reports.py::test_evaluation_only_fault_injection_gate FAILED  [100%]\n\n================================== FA"
+        }
+      ],
+      "reviews": [],
+      "escalations": [
+        {
+          "reason": "The test suite includes a fault injection gate (test_evaluation_only_fault_injection_gate) that fails when environment flag RESOLVEAI_EVAL_FAULT_INJECTION is active in the test runner environment. Although the code fix successfully passes all functional tests (test_report_gross_settled_excludes_pending and test_report_net_reconciled_subtracts_refunded), pytest reports a failure on the evaluation fault injection gate test.",
+          "business_impact": "Collection reconciliation report totals are incorrect for date 2026-12-11 (and potentially all dates), leading to reporting discrepancies.",
+          "recommended_actions": "Review evaluation test runner environment configuration or handle evaluation fault-injection test accordingly."
+        }
+      ],
+      "prd_versions": [],
+      "conflicts": [],
+      "tickets": []
+    },
+    "RAI-0010": {
+      "case_id": "fe438994-dced-42f2-995a-18d768cc33e8",
+      "reference_code": "RAI-0010",
+      "title": "We need AI to improve agent productivity.",
+      "classification": "new_feature",
+      "status": "tickets_created",
+      "classification_history": [
+        {
+          "from": "unclassified",
+          "to": "new_feature",
+          "source": "agent_run:ffd049f7-5c1c-4fab-a94d-8859cdf398b8",
+          "rationale": "The request is for a new AI-powered post-call wrap-up summarization feature to reduce ACW duration from 8 minutes to 3 minutes, with strict compliance rules (human review mandatory, no unauthorized external data transmission). All required context parameters have been gathered."
+        }
+      ],
+      "agent_runs": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "awaiting_user",
+          "total_tokens": 9629,
+          "latency_ms": 7538.72,
+          "stop_reason": "model_final_response"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "max_iterations_reached",
+          "total_tokens": 106241,
+          "latency_ms": 36597.72,
+          "stop_reason": "token_budget_reached"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "completed",
+          "total_tokens": 15780,
+          "latency_ms": 5378.17,
+          "stop_reason": "model_final_response"
+        }
+      ],
+      "tool_executions": [
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 2.58
+        },
+        {
+          "tool_name": "request_clarification",
+          "success": true,
+          "duration_ms": 1.66
+        },
+        {
+          "tool_name": "get_case_context",
+          "success": true,
+          "duration_ms": 6.49
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 2.59
+        },
+        {
+          "tool_name": "update_case_context",
+          "success": true,
+          "duration_ms": 3.07
+        },
+        {
+          "tool_name": "mark_context_sufficient",
+          "success": true,
+          "duration_ms": 4.74
+        },
+        {
+          "tool_name": "retrieve_existing_capabilities",
+          "success": true,
+          "duration_ms": 1.48
+        },
+        {
+          "tool_name": "record_requirement_decision",
+          "success": true,
+          "duration_ms": 28.0
+        },
+        {
+          "tool_name": "record_requirement_decision",
+          "success": true,
+          "duration_ms": 4.89
+        },
+        {
+          "tool_name": "record_requirement_decision",
+          "success": true,
+          "duration_ms": 2.72
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": false,
+          "duration_ms": 0.61
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": true,
+          "duration_ms": 84.44
+        },
+        {
+          "tool_name": "request_prd_approval",
+          "success": false,
+          "duration_ms": 3.32
+        },
+        {
+          "tool_name": "revise_prd",
+          "success": true,
+          "duration_ms": 36.37
+        },
+        {
+          "tool_name": "request_prd_approval",
+          "success": true,
+          "duration_ms": 68.71
+        },
+        {
+          "tool_name": "generate_engineering_tickets",
+          "success": true,
+          "duration_ms": 19.81
+        }
+      ],
+      "patch_attempts": [],
+      "test_executions": [],
+      "reviews": [],
+      "escalations": [],
+      "prd_versions": [
+        {
+          "version_number": 1,
+          "approval_status": "superseded",
+          "change_summary": "Initial PRD creation for AI post-call wrap-up summarization feature."
+        },
+        {
+          "version_number": 2,
+          "approval_status": "approved",
+          "change_summary": "Resolve material gap by specifying the internal secure AI gateway / local inference cluster endpoint for summarization processing."
+        }
+      ],
+      "conflicts": [],
+      "tickets": [
+        {
+          "ticket_key": "ENG-RAI-0010-01",
+          "title": "Implement Internal AI Call Summarization Pipeline",
+          "status": "ready",
+          "priority": "high"
+        },
+        {
+          "ticket_key": "ENG-RAI-0010-02",
+          "title": "Add Mandatory Human-in-the-Loop Wrap-Up Review UI",
+          "status": "ready",
+          "priority": "high"
+        },
+        {
+          "ticket_key": "ENG-RAI-0010-03",
+          "title": "Add ACW Duration Analytics and Reporting",
+          "status": "ready",
+          "priority": "medium"
+        }
+      ]
+    },
+    "RAI-0011": {
+      "case_id": "79b3deb3-86f1-465e-8b2c-fa0042b4faa2",
+      "reference_code": "RAI-0011",
+      "title": "We need customer collection report exports. As Operations Manager, my require...",
+      "classification": "configuration_operational",
+      "status": "tickets_created",
+      "classification_history": [
+        {
+          "from": "unclassified",
+          "to": "configuration_operational",
+          "source": "agent_run:abb06742-3893-45d4-bf06-89c0bf574b2a",
+          "rationale": "Company Report Export Access Policy intentionally restricts bulk collection report exports to Supervisor, Operations Manager, and Finance Analyst roles. The user's request to grant this capability to collection agents is a configuration/operational policy change request (subtype=intentional_compliance_policy), not a code bug."
+        }
+      ],
+      "agent_runs": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "awaiting_user",
+          "total_tokens": 14116,
+          "latency_ms": 7086.09,
+          "stop_reason": "model_final_response"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "failed",
+          "total_tokens": 42507,
+          "latency_ms": 29277.32,
+          "stop_reason": "provider_error:PROVIDER_RATE_LIMITED"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "max_iterations_reached",
+          "total_tokens": 111743,
+          "latency_ms": 35773.24,
+          "stop_reason": "token_budget_reached"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "completed",
+          "total_tokens": 24367,
+          "latency_ms": 7884.84,
+          "stop_reason": "model_final_response"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "max_iterations_reached",
+          "total_tokens": 107083,
+          "latency_ms": 35992.89,
+          "stop_reason": "token_budget_reached"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "completed",
+          "total_tokens": 16638,
+          "latency_ms": 4414.8,
+          "stop_reason": "model_final_response"
+        }
+      ],
+      "tool_executions": [
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 1.37
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 2.5
+        },
+        {
+          "tool_name": "request_clarification",
+          "success": true,
+          "duration_ms": 2.69
+        },
+        {
+          "tool_name": "get_case_context",
+          "success": true,
+          "duration_ms": 7.54
+        },
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 1.21
+        },
+        {
+          "tool_name": "detect_requirement_conflict",
+          "success": false,
+          "duration_ms": 15.17
+        },
+        {
+          "tool_name": "detect_requirement_conflict",
+          "success": true,
+          "duration_ms": 0.67
+        },
+        {
+          "tool_name": "record_requirement_decision",
+          "success": true,
+          "duration_ms": 15.04
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 2.79
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 1.27
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": false,
+          "duration_ms": 0.2
+        },
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 3.25
+        },
+        {
+          "tool_name": "detect_requirement_conflict",
+          "success": true,
+          "duration_ms": 14.78
+        },
+        {
+          "tool_name": "record_requirement_decision",
+          "success": true,
+          "duration_ms": 7.21
+        },
+        {
+          "tool_name": "update_classification",
+          "success": true,
+          "duration_ms": 6.39
+        },
+        {
+          "tool_name": "retrieve_existing_capabilities",
+          "success": true,
+          "duration_ms": 2.92
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": false,
+          "duration_ms": 0.51
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": false,
+          "duration_ms": 0.56
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": false,
+          "duration_ms": 2.38
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 2.52
+        },
+        {
+          "tool_name": "generate_prd",
+          "success": true,
+          "duration_ms": 7.0
+        },
+        {
+          "tool_name": "request_prd_approval",
+          "success": false,
+          "duration_ms": 2.84
+        },
+        {
+          "tool_name": "detect_requirement_conflict",
+          "success": true,
+          "duration_ms": 7.46
+        },
+        {
+          "tool_name": "record_requirement_conflict",
+          "success": true,
+          "duration_ms": 35.74
+        },
+        {
+          "tool_name": "retrieve_product_context",
+          "success": true,
+          "duration_ms": 4.69
+        },
+        {
+          "tool_name": "revise_prd",
+          "success": false,
+          "duration_ms": 0.52
+        },
+        {
+          "tool_name": "revise_prd",
+          "success": true,
+          "duration_ms": 5.63
+        },
+        {
+          "tool_name": "request_prd_approval",
+          "success": false,
+          "duration_ms": 2.05
+        },
+        {
+          "tool_name": "revise_prd",
+          "success": false,
+          "duration_ms": 0.84
+        },
+        {
+          "tool_name": "request_prd_approval",
+          "success": false,
+          "duration_ms": 7.11
+        },
+        {
+          "tool_name": "revise_prd",
+          "success": true,
+          "duration_ms": 4.99
+        },
+        {
+          "tool_name": "request_prd_approval",
+          "success": true,
+          "duration_ms": 7.48
+        },
+        {
+          "tool_name": "generate_engineering_tickets",
+          "success": true,
+          "duration_ms": 8.82
+        }
+      ],
+      "patch_attempts": [],
+      "test_executions": [],
+      "reviews": [],
+      "escalations": [],
+      "prd_versions": [
+        {
+          "version_number": 1,
+          "approval_status": "superseded",
+          "change_summary": "Generate PRD v1 for Collection Agent Report Exports supporting CSV and JSON formats."
+        },
+        {
+          "version_number": 2,
+          "approval_status": "superseded",
+          "change_summary": "Revised PRD to reflect the resolved stakeholder conflict (pm-lead and compliance-manager decision): restricting customer collection report downloads to managers/supervisors only, while agents view masked totals on the dashboard only."
+        },
+        {
+          "version_number": 3,
+          "approval_status": "approved",
+          "change_summary": "Final revision of PRD v3 addressing all gaps and submitting for stakeholder approval following conflict resolution."
+        }
+      ],
+      "conflicts": [
+        {
+          "stakeholder_a": "Operations Manager (ops-manager@resolveai.local)",
+          "stakeholder_b": "compliance-manager@resolveai.local",
+          "resolution_status": "resolved",
+          "approved_resolution": "Only Operations Managers and Compliance/Supervisors may download customer collection reports; agents view masked totals on dashboard only."
+        }
+      ],
+      "tickets": [
+        {
+          "ticket_key": "ENG-RAI-0011-01",
+          "title": "Enforce Report Export Access Policy for Management Roles",
+          "status": "ready",
+          "priority": "high"
+        },
+        {
+          "ticket_key": "ENG-RAI-0011-02",
+          "title": "Hide Export Controls for Collection Agents in UI",
+          "status": "ready",
+          "priority": "medium"
+        }
+      ]
+    },
+    "RAI-0013": {
+      "case_id": "f9b31e79-d7df-49b3-9b6b-532ef95c9688",
+      "reference_code": "RAI-0013",
+      "title": "We want automated SMS payment reminders for overdue borrowers. Operations req...",
+      "classification": "new_feature",
+      "status": "requirement_conflict",
+      "classification_history": [
+        {
+          "from": "unclassified",
+          "to": "new_feature",
+          "source": "agent_run:e3ec060a-e7ca-427f-8382-e5509e1eb102",
+          "rationale": "The user is requesting a brand new capability (automated SMS payment reminders sent every 2 hours for overdue retail loan accounts)."
+        },
+        {
+          "from": "new_feature",
+          "to": "new_feature",
+          "source": "agent_run:e3ec060a-e7ca-427f-8382-e5509e1eb102",
+          "rationale": "Scope and operational requirements have been confirmed by the operations manager (overdue retail loan accounts in IST timezone, 2-hour reminder interval until payment). We can now proceed to product planning."
+        }
+      ],
+      "agent_runs": [
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "awaiting_user",
+          "total_tokens": 18954,
+          "latency_ms": 11300.26,
+          "stop_reason": "model_final_response"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "failed",
+          "total_tokens": 34687,
+          "latency_ms": 30674.1,
+          "stop_reason": "provider_error:PROVIDER_INVALID_RESPONSE"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "failed",
+          "total_tokens": 7116,
+          "latency_ms": 8318.39,
+          "stop_reason": "provider_error:PROVIDER_INVALID_RESPONSE"
+        },
+        {
+          "provider": "gemini",
+          "model": "gemini-3.5-flash-lite",
+          "status": "completed",
+          "total_tokens": 23624,
+          "latency_ms": 9757.14,
+          "stop_reason": "model_final_response"
+        }
+      ],
+      "tool_executions": [
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 1.95
+        },
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 3.08
+        },
+        {
+          "tool_name": "update_case_context",
+          "success": true,
+          "duration_ms": 4.82
+        },
+        {
+          "tool_name": "request_clarification",
+          "success": true,
+          "duration_ms": 4.27
+        },
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 3.6
+        },
+        {
+          "tool_name": "record_evidence",
+          "success": true,
+          "duration_ms": 2.76
+        },
+        {
+          "tool_name": "update_case_context",
+          "success": true,
+          "duration_ms": 4.46
+        },
+        {
+          "tool_name": "update_classification",
+          "success": true,
+          "duration_ms": 11.14
+        },
+        {
+          "tool_name": "mark_context_sufficient",
+          "success": true,
+          "duration_ms": 5.59
+        },
+        {
+          "tool_name": "record_requirement_decision",
+          "success": true,
+          "duration_ms": 13.72
+        },
+        {
+          "tool_name": "retrieve_existing_capabilities",
+          "success": true,
+          "duration_ms": 2.25
+        },
+        {
+          "tool_name": "search_knowledge",
+          "success": true,
+          "duration_ms": 1.34
+        },
+        {
+          "tool_name": "detect_requirement_conflict",
+          "success": true,
+          "duration_ms": 6.66
+        },
+        {
+          "tool_name": "detect_requirement_conflict",
+          "success": true,
+          "duration_ms": 5.33
+        },
+        {
+          "tool_name": "record_requirement_conflict",
+          "success": true,
+          "duration_ms": 9.9
+        }
+      ],
+      "patch_attempts": [],
+      "test_executions": [],
+      "reviews": [],
+      "escalations": [],
+      "prd_versions": [],
+      "conflicts": [
+        {
+          "stakeholder_a": "ops-manager@resolveai.local",
+          "stakeholder_b": "compliance-manager@resolveai.local",
+          "resolution_status": "unresolved",
+          "approved_resolution": null
+        }
+      ],
+      "tickets": []
+    }
+  }
+}

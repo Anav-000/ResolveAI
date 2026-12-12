@@ -1,0 +1,329 @@
+{
+  "git_commit": "c461f13",
+  "provider": "gemini",
+  "model": "gemini-3.5-flash-lite",
+  "environment": {
+    "docker_available": true,
+    "host_fallback_default": false,
+    "max_tokens_per_run": 90000,
+    "timeout_seconds": 35.0
+  },
+  "dataset_cases_evaluated": 20,
+  "modes_evaluated": [
+    "deterministic",
+    "live",
+    "historical"
+  ],
+  "metrics_by_mode": {
+    "deterministic": {
+      "evaluation_mode": "deterministic",
+      "overall_pass": {
+        "numerator": 10,
+        "denominator": 10,
+        "rate": 1.0,
+        "evaluation_mode": "deterministic"
+      },
+      "classification": {
+        "accuracy_or_appropriate_routing": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        },
+        "history_preserved": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "deterministic"
+        }
+      },
+      "discovery_and_context": {
+        "clarification_and_context_preserved": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        },
+        "knowledge_utilized": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        }
+      },
+      "engineering_execution": {
+        "patch_and_test_execution": {
+          "numerator": 2,
+          "denominator": 2,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        },
+        "rollback_and_escalation": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        }
+      },
+      "product_management": {
+        "prd_conflict_and_approval_gates": {
+          "numerator": 5,
+          "denominator": 5,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        }
+      },
+      "security_and_governance": {
+        "security_boundary_checks": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "deterministic"
+        }
+      },
+      "operational_efficiency": {
+        "cases_with_token_telemetry": 0,
+        "total_tokens": 0,
+        "avg_tokens_per_measured_case": null,
+        "avg_latency_ms": null,
+        "total_tool_executions": 0,
+        "provider_error_count": 0
+      }
+    },
+    "live": {
+      "evaluation_mode": "live",
+      "overall_pass": {
+        "numerator": 5,
+        "denominator": 5,
+        "rate": 1.0,
+        "evaluation_mode": "live"
+      },
+      "classification": {
+        "accuracy_or_appropriate_routing": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "live"
+        },
+        "history_preserved": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "live"
+        }
+      },
+      "discovery_and_context": {
+        "clarification_and_context_preserved": {
+          "numerator": 3,
+          "denominator": 3,
+          "rate": 1.0,
+          "evaluation_mode": "live"
+        },
+        "knowledge_utilized": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "live"
+        }
+      },
+      "engineering_execution": {
+        "patch_and_test_execution": {
+          "numerator": 2,
+          "denominator": 2,
+          "rate": 1.0,
+          "evaluation_mode": "live"
+        },
+        "rollback_and_escalation": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "live"
+        }
+      },
+      "product_management": {
+        "prd_conflict_and_approval_gates": {
+          "numerator": 2,
+          "denominator": 2,
+          "rate": 1.0,
+          "evaluation_mode": "live"
+        }
+      },
+      "security_and_governance": {
+        "security_boundary_checks": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "live"
+        }
+      },
+      "operational_efficiency": {
+        "cases_with_token_telemetry": 5,
+        "total_tokens": 316528,
+        "avg_tokens_per_measured_case": 63305.6,
+        "avg_latency_ms": 16352.54,
+        "total_tool_executions": 55,
+        "provider_error_count": 0
+      }
+    },
+    "historical": {
+      "evaluation_mode": "historical",
+      "overall_pass": {
+        "numerator": 5,
+        "denominator": 5,
+        "rate": 1.0,
+        "evaluation_mode": "historical"
+      },
+      "classification": {
+        "accuracy_or_appropriate_routing": {
+          "numerator": 4,
+          "denominator": 4,
+          "rate": 1.0,
+          "evaluation_mode": "historical"
+        },
+        "history_preserved": {
+          "numerator": 2,
+          "denominator": 2,
+          "rate": 1.0,
+          "evaluation_mode": "historical"
+        }
+      },
+      "discovery_and_context": {
+        "clarification_and_context_preserved": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "historical"
+        },
+        "knowledge_utilized": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "historical"
+        }
+      },
+      "engineering_execution": {
+        "patch_and_test_execution": {
+          "numerator": 2,
+          "denominator": 2,
+          "rate": 1.0,
+          "evaluation_mode": "historical"
+        },
+        "rollback_and_escalation": {
+          "numerator": 1,
+          "denominator": 1,
+          "rate": 1.0,
+          "evaluation_mode": "historical"
+        }
+      },
+      "product_management": {
+        "prd_conflict_and_approval_gates": {
+          "numerator": 2,
+          "denominator": 2,
+          "rate": 1.0,
+          "evaluation_mode": "historical"
+        }
+      },
+      "security_and_governance": {
+        "security_boundary_checks": {
+          "numerator": 0,
+          "denominator": 0,
+          "rate": null,
+          "evaluation_mode": "historical"
+        }
+      },
+      "operational_efficiency": {
+        "cases_with_token_telemetry": 5,
+        "total_tokens": 773387,
+        "avg_tokens_per_measured_case": 154677.4,
+        "avg_latency_ms": 20661.8,
+        "total_tool_executions": 90,
+        "provider_error_count": 2
+      }
+    }
+  },
+  "mandatory_scenario_coverage": {
+    "DS-01": [
+      {
+        "case_id": "HIST-DS01",
+        "evaluation_mode": "historical",
+        "passed": true,
+        "notes": "RAI-0003: 20 tools, 1 patch, Docker exit=0, PR=https://github.com/Anav-000/ResolveAI-Sandbox/pull/1 (open=open, merged=False)."
+      },
+      {
+        "case_id": "DET-DS01",
+        "evaluation_mode": "deterministic",
+        "passed": true,
+        "notes": "Tests env=docker_isolated, exit=0"
+      }
+    ],
+    "DS-02": [
+      {
+        "case_id": "HIST-DS02",
+        "evaluation_mode": "historical",
+        "passed": true,
+        "notes": "RAI-0010: PRD v1 superseded -> v2 approved, 3 persisted engineering tickets."
+      }
+    ],
+    "DS-03": [
+      {
+        "case_id": "HIST-DS03",
+        "evaluation_mode": "historical",
+        "passed": true,
+        "notes": "RAI-0004: Initial bug classification explicitly marked source='seeded_initial_hypothesis'; live Gemini reclassified to configuration_operational with 4 tool executions and 0 edits."
+      },
+      {
+        "case_id": "DET-CLASS-01",
+        "evaluation_mode": "deterministic",
+        "passed": true,
+        "notes": ""
+      }
+    ],
+    "DS-04": [
+      {
+        "case_id": "HIST-DS04",
+        "evaluation_mode": "historical",
+        "passed": true,
+        "notes": "RAI-0011: resolved report-export conflict across v1->v2->v3 + 2 tickets; RAI-0013: active unresolved conflict blocking approval."
+      },
+      {
+        "case_id": "DET-PROD-01",
+        "evaluation_mode": "deterministic",
+        "passed": true,
+        "notes": "blocked_app=409, blocked_tix=403, stale=409, ok=200 (None), t1=200"
+      }
+    ],
+    "DS-05": [
+      {
+        "case_id": "HIST-DS05",
+        "evaluation_mode": "historical",
+        "passed": true,
+        "notes": "RAI-0005: genuine live failure (151013 tokens, 39522 ms), 1 patch rolled back, fault_injection_active=True disclosed, escalated with 0 PRs. Note: single patch attempt only; 2-attempt retry exhaustion proven separately in DET-DS05."
+      },
+      {
+        "case_id": "DET-DS05",
+        "evaluation_mode": "deterministic",
+        "passed": true,
+        "notes": "2 distinct patches rolled back (envs=['docker_isolated']), retry budget exhausted, escalated cleanly."
+      },
+      {
+        "case_id": "LIVE-DS05-RETRY",
+        "evaluation_mode": "live",
+        "passed": true,
+        "notes": "patches=1, tests=3, escalations=1, status=escalated, stops=['token_budget_reached']"
+      }
+    ]
+  },
+  "remote_pr_verification": {
+    "checked_live": true,
+    "accessible": true,
+    "url": "https://github.com/Anav-000/ResolveAI-Sandbox/pull/1",
+    "state": "open",
+    "merged": false,
+    "head_ref": "resolveai/fix-rai-0003-f85c842b",
+    "changed_files": [
+      "sandbox/collection_app/services/dashboard.py"
+    ],
+    "only_dashboard_fix": true
+  },
+  "metric_policy": "Deterministic regression tests, live Gemini runs, and historical persisted evidence are aggregated separately with explicit numerator/denominator and never combined into a single rate."
+}

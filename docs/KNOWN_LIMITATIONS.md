@@ -1,6 +1,6 @@
-# Known Limitations (Phase 5)
+# Known Limitations (Phase 6)
 
-This document accurately reflects current capabilities and boundaries after **Phase 5**:
+This document accurately reflects current capabilities and boundaries after **Phase 6**:
 
 1. **Docker Isolation Policy & Container Prerequisites**:
    - Candidate sandbox tests require the running Docker daemon (`29.9.3` verified on host) and the built runner image `resolveai-sandbox-runner:latest` (`sandbox/Dockerfile.runner`).
@@ -25,6 +25,10 @@ This document accurately reflects current capabilities and boundaries after **Ph
 6. **Tool Execution Trace Timing**:
    - Agent tool execution summaries, token counts, and evidence items are fetched and rendered cleanly upon completion of each bounded backend `/messages` or `/resume` call; live token-by-token / WebSocket streaming is not implemented in this phase.
 
-7. **Remaining Modules Scheduled for Phases 6–7**:
-   - Full 5-scenario behavioral evaluation dataset & regression harness under `evaluations/` (**Phase 6**).
-   - Full platform Docker Compose packaging & final demonstration prep (**Phase 7**).
+7. **Original Assignment File & Multi-Attempt Live Scenario 5 Note**:
+   - No external original assignment file exists inside the repository tree; requirements traceability is verified against the user-supplied assignment specification captured in `docs/REQUIREMENTS_TRACEABILITY.md`.
+   - Historical case `RAI-0005` reflects a single live Gemini patch attempt (`151,013` tokens) before escalation; the complete two-attempt bounded retry + distinct patch + double-rollback exhaustion flow is verified deterministically in `DET-DS05` (inside `docker_isolated`) and separately exercised live in `LIVE-DS05-RETRY` (hitting `token_budget_reached` at `91,180` tokens after 1 patch, 3 tests, and clean escalation).
+   - Running consecutive live Gemini evaluation cases without `--live-cooldown` can trigger free-tier/TPM `PROVIDER_RATE_LIMITED` (`429`) throttling; the evaluation runner uses a 20s cooldown between live runs.
+
+8. **Remaining Module Scheduled for Phase 7**:
+   - Full platform Docker Compose packaging & final submission preparation (**Phase 7**).
