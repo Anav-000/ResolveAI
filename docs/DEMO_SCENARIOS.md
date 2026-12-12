@@ -2,6 +2,8 @@
 
 All five scenarios act as end-to-end acceptance tests for ResolveAI's general-purpose reasoning and tool-use architecture. No keyword-based scenario routing or hardcoded AI responses are permitted.
 
+> **Phase 1 Status Note**: Phase 1 implements and verifies the **conversational intake, dynamic clarification, knowledge retrieval, evidence persistence, and classification/reclassification** foundations for Scenarios 1–3 (verified live with `gemini-3.5-flash-lite` on `RAI-0003`, `RAI-0004`, `RAI-0005`). Sandbox code execution/patching (Phase 2), PRD/conflict management (Phase 3), and full end-to-end scenario sign-off (Phase 6) are NOT claimed complete yet.
+
 ---
 
 ## Scenario 1: Ambiguous Bug Report

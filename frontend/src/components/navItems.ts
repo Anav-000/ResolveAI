@@ -6,15 +6,23 @@ export const NAV_ITEMS: NavItem[] = [
     label: "Platform Overview",
     phase: "Phase 0",
     implemented: true,
-    description: "Live API & database health diagnostics and architecture baseline.",
+    description: "Live API, database, and LLM provider configuration diagnostics.",
+  },
+  {
+    id: "workspace",
+    label: "AI Workspace",
+    phase: "Phase 1",
+    implemented: true,
+    description:
+      "Natural-language problem intake, contextual follow-ups, evidence-backed classification, and tool execution traces.",
   },
   {
     id: "cases",
-    label: "Intake & Cases",
+    label: "Cases",
     phase: "Phase 1",
-    implemented: false,
+    implemented: true,
     description:
-      "Conversational requirement gathering, dynamic follow-ups, and evidence-backed classification.",
+      "Browse persisted cases, inspect workflow states and classifications, and resume conversations.",
   },
   {
     id: "sandbox",

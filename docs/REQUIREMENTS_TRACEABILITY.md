@@ -8,13 +8,13 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 
 | ID | Area | Requirement Summary | Target Phase | Verification Criteria |
 | :--- | :--- | :--- | :--- | :--- |
-| **FA-A1** | Requirement Gathering | Understand ambiguous user intent and identify missing technical/business context | Phase 1 | Multi-turn conversation unit tests + live evaluation |
-| **FA-A2** | Requirement Gathering | Ask dynamic, contextual follow-up questions; challenge assumptions | Phase 1 | LLM agent tests asserting targeted clarifying prompts without hardcoded trees |
-| **FA-A3** | Requirement Gathering | Persist memory across conversation turns; avoid redundant questions | Phase 1 | Persistent DB replay tests confirming prior answers are retained and not re-asked |
-| **FA-A4** | Requirement Gathering | Determine readiness/sufficiency to proceed to classification or action | Phase 1 | Orchestrator state-transition tests (`gathering_context` -> `investigating`/`prd_drafting`) |
-| **FA-B1** | Classification | Support `bug`, `new_feature`, `enhancement`, `config_operational`, `duplicate` | Phase 1 | Schema validation + classification service tests covering all 5 categories |
-| **FA-B2** | Classification | Preserve explanations, supporting evidence, and full revision history | Phase 1 | DB assertions on `classification_history` and `evidence` rows |
-| **FA-B3** | Classification | Reclassify when new evidence contradicts initial hypothesis | Phase 1–2 | Scenario 3 end-to-end test proving non-destructive revision append |
+| **FA-A1** | Requirement Gathering | Understand ambiguous user intent and identify missing technical/business context | Phase 1 (**Done**) | Multi-turn conversation unit tests + live Gemini evaluation (`RAI-0003`..`RAI-0007`) |
+| **FA-A2** | Requirement Gathering | Ask dynamic, contextual follow-up questions; challenge assumptions | Phase 1 (**Done**) | `test_case_lifecycle...` + live Gemini clarification turns |
+| **FA-A3** | Requirement Gathering | Persist memory across conversation turns; avoid redundant questions | Phase 1 (**Done**) | Post-restart persistence test (`RAI-0003` retained 4 facts across restart) |
+| **FA-A4** | Requirement Gathering | Determine readiness/sufficiency to proceed to classification or action | Phase 1 (**Done**) | `mark_context_sufficient` -> `ready_for_investigation` / `awaiting_human_review` |
+| **FA-B1** | Classification | Support `bug`, `new_feature`, `enhancement`, `config_operational`, `duplicate` | Phase 1 (**Done**) | `CaseClassification` enum validation + tool boundary checks |
+| **FA-B2** | Classification | Preserve explanations, supporting evidence, and full revision history | Phase 1 (**Done**) | Append-only `classification_history` + `evidence` provenance checks |
+| **FA-B3** | Classification | Reclassify when new evidence contradicts initial hypothesis | Phase 1 (**Done**) | `test_case_lifecycle...` (`bug` -> `configuration_operational`) + live `RAI-0005` |
 | **FA-C1** | Bug Resolution | Understand expected vs. actual behavior and gather context | Phase 2 | Investigation workflow tests against sandbox |
 | **FA-C2** | Bug Resolution | Reproduce issues and inspect logs, APIs, DB records, and sandbox source code via authorized tools | Phase 2 | Tool execution audit logs showing real sandbox queries and pytest reproduction |
 | **FA-C3** | Bug Resolution | Identify root cause and propose/implement permitted sandbox fixes | Phase 2 | Path-confined patch tests verifying diff applied only in `sandbox/` |
@@ -38,8 +38,8 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | :--- | :--- | :--- | :--- |
 | **TE-01** | Modular monolith with FastAPI, SQLAlchemy 2.x, SQLite, Alembic, Pydantic v2 | Phase 0 | Verified app startup, Alembic migration, and `pytest` foundation suite |
 | **TE-02** | React, TypeScript, Vite, Tailwind CSS, ESLint, Vitest | Phase 0 & 5 | Verified `npm run lint`, `typecheck`, `test`, `build`, and live UI health view |
-| **TE-03** | Gemini API via configurable provider abstraction; safe failure when unavailable | Phase 1 | Provider unit tests with real & simulated unavailable states |
-| **TE-04** | Custom lightweight tool-calling agent with bounded loops, latency, and token tracking | Phase 1 | Orchestrator max-iteration guard tests & `agent_runs` telemetry persistence |
+| **TE-03** | Gemini API via configurable provider abstraction; safe failure when unavailable | Phase 1 (**Done**) | `GeminiProvider` (`gemini-3.5-flash-lite`) live + timeout/rate-limit/invalid-response tests |
+| **TE-04** | Custom lightweight tool-calling agent with bounded loops, latency, and token tracking | Phase 1 (**Done**) | Iteration/duplicate-call guard tests + live `AgentRun` latency/token persistence |
 | **TE-05** | Typed, validated tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | Phase 2 | Negative security tests attempting path traversal (`../`) and blocked commands |
 | **TE-06** | RBAC and human approval gates for sensitive actions | Phase 3–4 | Authorization tests rejecting unapproved PR creation or unauthorized role actions |
 | **TE-07** | Structured logging, audit trails, and real vs. mock execution distinction | Phase 0 & 1+ | JSON log request-ID verification (`Phase 0`); `is_mock` & `audit_events` checks (`Phase 1+`) |

@@ -34,10 +34,25 @@ class Settings(BaseSettings):
 
     database_url: str = Field(default="sqlite:///./resolveai.db")
 
-    # Future phase placeholders (never logged or exposed)
+    # LLM Provider Configuration
     llm_provider: str = Field(default="gemini")
     gemini_api_key: str | None = Field(default=None)
-    gemini_model: str = Field(default="gemini-2.5-flash")
+    gemini_model: str = Field(default="gemini-3.5-flash-lite")
+    llm_timeout_seconds: float = Field(default=30.0, ge=1.0, le=300.0)
+    llm_max_retries: int = Field(default=2, ge=0, le=5)
+    llm_retry_backoff_seconds: float = Field(default=1.0, ge=0.1, le=30.0)
+
+    # Agent Orchestrator Bounds
+    agent_max_iterations: int = Field(default=8, ge=1, le=20)
+    agent_max_tool_calls: int = Field(default=12, ge=1, le=30)
+    agent_max_duration_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
+    context_max_messages: int = Field(default=20, ge=4, le=100)
+    context_max_chars: int = Field(default=24000, ge=2000, le=120000)
+
+    # Development trusted identity (replaced by full auth/RBAC in Phase 4)
+    dev_user_email: str = Field(default="pm-lead@resolveai.local")
+    dev_user_name: str = Field(default="Product Lead (Dev)")
+    dev_user_role: str = Field(default="product_manager")
 
     @field_validator("backend_cors_origins", mode="before")
     @classmethod

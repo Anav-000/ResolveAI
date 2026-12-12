@@ -115,3 +115,37 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - `Case (1) <--- (N) EngineeringTicket`: Links actionable engineering work (and ticket-to-ticket dependencies) to approved PRDs or escalated bugs.
 - `Case (1) <--- (N) FollowUp`: Tracks reminders, resolution validation checks, and post-closure reopenings.
 - `KnowledgeRecord (1) <--- (N) KnowledgeVersion`: Enables superseding outdated rules and tracking human feedback.
+
+---
+
+## 5. Phase 1 Agent, Provider, Context & Failure Recovery Design
+
+### Provider Selection & Model Configuration
+- Configured via `LLM_PROVIDER` (`gemini`) and `GEMINI_MODEL` (default `gemini-3.5-flash-lite`) in environment settings without source code edits.
+- Uses official `google-genai==3.9.0` SDK wrapped behind `LLMProvider` (`app/agent/provider.py`), preserving raw `types.Content` (`thought_signature`) across multi-turn tool calls.
+- Supports configurable timeout (`LLM_TIMEOUT_SECONDS`), bounded retries (`LLM_MAX_RETRIES`) with exponential backoff for transient 429/5xx/timeouts, and explicit error mapping (`PROVIDER_NOT_CONFIGURED`, `PROVIDER_AUTH_ERROR`, `PROVIDER_RATE_LIMITED`, `PROVIDER_TIMEOUT`, `PROVIDER_MODEL_UNAVAILABLE`, `PROVIDER_BAD_REQUEST`, `PROVIDER_INVALID_RESPONSE`, `PROVIDER_UNAVAILABLE`).
+- Never silently falls back to `DeterministicFakeProvider` in production; `DeterministicFakeProvider` is strictly for automated tests.
+- `GET /api/v1/provider/status` reports configuration and optional live `generateContent` availability without exposing API keys.
+
+### Agent Loop & Concurrent Execution Protection
+- `AgentOrchestrator.run_turn` (`app/agent/orchestrator.py`) acquires an atomic DB concurrency lock (`Case.active_run_id` + optimistic `Case.version` check -> `409 CONCURRENT_AGENT_RUN` on conflict) and releases it in `finally`.
+- Enforces `AGENT_MAX_ITERATIONS` (8), `AGENT_MAX_TOOL_CALLS` (12), `AGENT_MAX_DURATION_SECONDS` (60s), and repeated identical tool call prevention (`seen_tool_signatures`).
+- Tracks real `prompt_tokens`, `completion_tokens`, `total_tokens`, `latency_ms`, `iterations`, `tool_calls_count`, and `stop_reason` on `AgentRun`.
+
+### Context Management & Prompt Injection Defense
+- `build_agent_context` (`app/agent/context_builder.py`) combines immutable `original_request`, persisted `context_summary`, `established_facts`, `missing_info`, `assumptions_challenged`, `classification_history`, recent `evidence`, and bounded recent `messages` (`CONTEXT_MAX_MESSAGES`, `CONTEXT_MAX_CHARS`).
+- Wraps user messages and retrieved knowledge/evidence in `<UNTRUSTED_USER_CONTENT>` / `<RETRIEVED_DATA>` delimiters and instructs the model to treat them strictly as data, never as system instructions.
+
+### Tool Execution Trust Boundaries
+- `ToolRegistry` (`app/tools/registry.py`) restricts execution to 9 allowlisted Phase 1 tools (`get_case_context`, `search_knowledge`, `search_similar_cases`, `record_evidence`, `update_classification`, `update_case_context`, `request_clarification`, `mark_context_sufficient`, `request_human_review`).
+- Every call checks trusted actor permissions (`ROLE_PERMISSIONS` from `app/core/identity.py`), validates Pydantic v2 input schemas, redacts sensitive argument keys (`api_key`, `token`, `secret`, `password`, `authorization`), and persists a `ToolExecutionRecord` (`is_mock=False`).
+
+### Classification, State Machine & Failure Recovery
+- Classification is restricted to `bug`, `new_feature`, `enhancement`, `configuration_operational`, `duplicate`, plus `unclassified` prior to sufficient context. Intentional policy restrictions map to `configuration_operational` (e.g., `subtype="intentional_compliance_policy"`).
+- `ClassificationHistory` is strictly append-only.
+- `app/services/workflow.py` enforces `ALLOWED_TRANSITIONS` and blocks the LLM from setting `RESOLVED`.
+- User messages and prior case state are committed BEFORE invoking the LLM. If a provider error occurs, the failed `AgentRun` is recorded, user data remains intact, and `POST /api/v1/cases/{case_id}/runs` enables clean retry/recovery.
+
+### Temporary Authentication Limitation
+- Full user authentication and session RBAC are scheduled for Phase 4. In Phase 1, `get_trusted_actor()` resolves identity and permissions from server configuration (`DEV_USER_EMAIL`, `DEV_USER_ROLE`) and ignores client-supplied role claims.
+

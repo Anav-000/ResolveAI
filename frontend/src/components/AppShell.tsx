@@ -4,6 +4,7 @@ import {
   ClipboardList,
   FileText,
   FlaskConical,
+  FolderKanban,
   Menu,
   MessageSquareCode,
   ShieldCheck,
@@ -14,7 +15,8 @@ import { NAV_ITEMS } from "./navItems";
 
 const ICON_MAP: Record<NavSectionId, typeof Activity> = {
   overview: Activity,
-  cases: MessageSquareCode,
+  workspace: MessageSquareCode,
+  cases: FolderKanban,
   sandbox: FlaskConical,
   prds: FileText,
   knowledge: BookOpen,
@@ -43,7 +45,7 @@ export function Sidebar({
           </div>
           <div>
             <p className="text-sm font-semibold tracking-tight text-slate-100">ResolveAI</p>
-            <p className="text-[11px] text-slate-400">Phase 0 Foundation</p>
+            <p className="text-[11px] text-slate-400">Phase 1 — Agent &amp; Memory</p>
           </div>
         </div>
         <button
@@ -148,7 +150,7 @@ export function TopBar({ activeTitle, onOpenMobile }: TopBarProps) {
       </div>
 
       <span className="inline-flex items-center gap-1.5 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 text-xs font-medium text-indigo-300">
-        MVP Phase 0
+        MVP Phase 1
       </span>
     </header>
   );

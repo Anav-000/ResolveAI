@@ -5,13 +5,15 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy import inspect
 
 from app.api.v1.router import api_v1_router
 from app.core.config import Settings, get_settings
-from app.core.database import check_db_connection, engine
+from app.core.database import SessionLocal, check_db_connection, engine
 from app.core.exceptions import register_exception_handlers
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestContextMiddleware
+from app.services.knowledge_seed import ensure_seed_data
 
 
 @asynccontextmanager
@@ -20,6 +22,16 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     settings: Settings = app.state.settings
     logger = get_logger(__name__)
     connected, latency_ms, db_error = check_db_connection(engine)
+
+    # Seed sample sandbox knowledge & roles idempotently only if migrations were applied
+    if connected and settings.environment != "test":
+        try:
+            inspector = inspect(engine)
+            if inspector.has_table("knowledge_records") and inspector.has_table("cases"):
+                with SessionLocal() as db:
+                    ensure_seed_data(db)
+        except Exception as exc:
+            logger.warning("Startup seed skipped or failed: %s", exc)
     logger.info(
         "ResolveAI backend starting",
         extra={

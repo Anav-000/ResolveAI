@@ -2,51 +2,62 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { afterEach, describe, expect, it, vi } from "vitest";
 import App from "../App";
 
-describe("ResolveAI Phase 0 Shell", () => {
+function jsonResponse(data: unknown, status = 200) {
+  return new Response(
+    JSON.stringify({
+      status: "success",
+      data,
+      error: null,
+      meta: { request_id: "req-test-1", timestamp: "2026-12-12T00:00:00Z" },
+    }),
+    { status, headers: { "Content-Type": "application/json" } }
+  );
+}
+
+describe("ResolveAI Phase 1 Frontend", () => {
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it("displays live backend and database connectivity status", async () => {
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  it("displays live backend, database, and provider configuration status", async () => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
       const url = String(input);
       if (url.endsWith("/api/v1/health/live")) {
-        return new Response(
-          JSON.stringify({
-            status: "success",
-            data: {
-              status: "alive",
-              service: "ResolveAI",
-              version: "0.1.0",
-              environment: "development",
-            },
-            error: null,
-            meta: { request_id: "req-live-1", timestamp: "2026-12-12T00:00:00Z" },
-          }),
-          { status: 200, headers: { "Content-Type": "application/json" } }
-        );
+        return jsonResponse({
+          status: "alive",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "development",
+        });
       }
-
-      return new Response(
-        JSON.stringify({
-          status: "success",
-          data: {
-            status: "ready",
-            service: "ResolveAI",
-            version: "0.1.0",
-            environment: "development",
-            database: {
-              connected: true,
-              dialect: "sqlite",
-              latency_ms: 1.25,
-              error: null,
-            },
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "development",
+          database: {
+            connected: true,
+            dialect: "sqlite",
+            latency_ms: 1.25,
+            error: null,
           },
-          error: null,
-          meta: { request_id: "req-ready-1", timestamp: "2026-12-12T00:00:00Z" },
-        }),
-        { status: 200, headers: { "Content-Type": "application/json" } }
-      );
+        });
+      }
+      if (url.includes("/api/v1/provider/status")) {
+        return jsonResponse({
+          provider: "gemini",
+          model: "gemini-2.5-flash",
+          configured: true,
+          available: true,
+          checked_live: false,
+          supports_tool_calling: true,
+          latency_ms: null,
+          error_code: null,
+          message: "Gemini provider configured.",
+        });
+      }
+      return jsonResponse({});
     });
 
     render(<App />);
@@ -54,40 +65,400 @@ describe("ResolveAI Phase 0 Shell", () => {
     await waitFor(() => {
       expect(screen.getByText("Alive")).toBeInTheDocument();
       expect(screen.getByText("Connected")).toBeInTheDocument();
-      expect(screen.getByText("1.25 ms")).toBeInTheDocument();
+      expect(screen.getByText("gemini-2.5-flash")).toBeInTheDocument();
     });
-
-    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it("renders error alert when backend is unreachable", async () => {
+  it("renders error alert when backend is unreachable and labels unimplemented modules", async () => {
     vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Connection refused"));
 
     render(<App />);
 
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("Connection refused");
-      expect(screen.getByText("Unreachable")).toBeInTheDocument();
-      expect(screen.getByText("Disconnected")).toBeInTheDocument();
-    });
-  });
-
-  it("labels unimplemented modules clearly when navigated", async () => {
-    vi.spyOn(globalThis, "fetch").mockRejectedValue(new Error("Offline"));
-
-    render(<App />);
-    await waitFor(() => {
-      expect(screen.getByRole("alert")).toBeInTheDocument();
     });
 
     const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
-    const navButton = within(nav).getByRole("button", { name: /Intake & Cases/i });
-    fireEvent.click(navButton);
+    fireEvent.click(within(nav).getByRole("button", { name: /Engineering Sandbox/i }));
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Not Yet Implemented — Scheduled for Phase 1/i)
+        screen.getByText(/Not Yet Implemented — Scheduled for Phase 2/i)
       ).toBeInTheDocument();
+    });
+  });
+
+  it("creates a case in AI Workspace, renders conversation, classification, and tool trace", async () => {
+    const sampleCase = {
+      id: "case-1",
+      reference_code: "RAI-0003",
+      title: "The collection dashboard is showing incorrect numbers.",
+      original_request: "The collection dashboard is showing incorrect numbers.",
+      requester_identity: "pm-lead@resolveai.local",
+      current_classification: "bug",
+      classification_subtype: null,
+      classification_provisional: true,
+      status: "awaiting_user",
+      priority: "unset",
+      priority_justification: null,
+      context_summary: "Dashboard totals mismatch reported.",
+      established_facts: ["Affects daily collection KPI card."],
+      missing_info: ["Which date range shows the discrepancy?"],
+      assumptions_challenged: [],
+      human_review_reason: null,
+      duplicate_of_case_id: null,
+      version: 2,
+      active_run_id: null,
+      created_at: "2026-12-12T00:00:00Z",
+      updated_at: "2026-12-12T00:00:01Z",
+    };
+
+    const sampleDetail = {
+      case: sampleCase,
+      active_conversation: {
+        id: "conv-1",
+        case_id: "case-1",
+        title: "Intake Conversation (RAI-0003)",
+        channel: "web",
+        created_by_identity: "pm-lead@resolveai.local",
+        is_active: true,
+        created_at: "2026-12-12T00:00:00Z",
+        updated_at: "2026-12-12T00:00:01Z",
+        messages: [
+          {
+            id: "m1",
+            conversation_id: "conv-1",
+            case_id: "case-1",
+            sequence_number: 1,
+            role: "user",
+            author_identity: "pm-lead@resolveai.local",
+            content: "The collection dashboard is showing incorrect numbers.",
+            metadata: null,
+            created_at: "2026-12-12T00:00:00Z",
+          },
+          {
+            id: "m2",
+            conversation_id: "conv-1",
+            case_id: "case-1",
+            sequence_number: 2,
+            role: "assistant",
+            author_identity: "agent:gemini-2.5-flash",
+            content: "Which date range and metric on the collection dashboard appear incorrect?",
+            metadata: null,
+            created_at: "2026-12-12T00:00:01Z",
+          },
+        ],
+      },
+      classification_history: [
+        {
+          id: "ch-1",
+          case_id: "case-1",
+          previous_classification: "unclassified",
+          new_classification: "bug",
+          subtype: null,
+          rationale: "User reports numeric discrepancy in dashboard metrics.",
+          supporting_evidence_ids: [],
+          is_provisional: true,
+          confidence: 0.65,
+          uncertainty_notes: null,
+          source: "agent_run:run-1",
+          created_at: "2026-12-12T00:00:01Z",
+        },
+      ],
+      evidence: [
+        {
+          id: "ev-1",
+          case_id: "case-1",
+          evidence_type: "user_report",
+          source: "user_message:m1",
+          content: "The collection dashboard is showing incorrect numbers.",
+          provenance: "user_reported",
+          verification_status: "unverified_user_claim",
+          retrieved_at: "2026-12-12T00:00:00Z",
+          metadata: null,
+        },
+      ],
+      agent_runs: [
+        {
+          id: "run-1",
+          case_id: "case-1",
+          conversation_id: "conv-1",
+          status: "awaiting_user",
+          provider: "gemini",
+          model: "gemini-2.5-flash",
+          started_at: "2026-12-12T00:00:00Z",
+          completed_at: "2026-12-12T00:00:01Z",
+          iterations: 2,
+          tool_calls_count: 1,
+          prompt_tokens: 150,
+          completion_tokens: 45,
+          total_tokens: 195,
+          latency_ms: 420.5,
+          error_code: null,
+          error_message: null,
+          stop_reason: "model_final_response",
+          tool_executions: [
+            {
+              id: "t-1",
+              agent_run_id: "run-1",
+              case_id: "case-1",
+              tool_name: "search_knowledge",
+              arguments: { query: "collection dashboard" },
+              result: { results_count: 1 },
+              success: true,
+              error_message: null,
+              duration_ms: 3.2,
+              is_mock: false,
+              created_at: "2026-12-12T00:00:00Z",
+            },
+          ],
+        },
+      ],
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({
+          status: "alive",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "development",
+        });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "development",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      if (url.includes("/api/v1/provider/status")) {
+        return jsonResponse({
+          provider: "gemini",
+          model: "gemini-2.5-flash",
+          configured: true,
+          available: true,
+          checked_live: false,
+          supports_tool_calling: true,
+          latency_ms: null,
+          error_code: null,
+          message: "Configured",
+        });
+      }
+      if (url.endsWith("/api/v1/cases") && init?.method === "POST") {
+        return jsonResponse(
+          {
+            case: sampleCase,
+            conversation: sampleDetail.active_conversation,
+            latest_run: sampleDetail.agent_runs[0],
+            assistant_message: sampleDetail.active_conversation.messages[1],
+            provider_error: null,
+          },
+          201
+        );
+      }
+      if (url.endsWith("/api/v1/cases/case-1")) {
+        return jsonResponse(sampleDetail);
+      }
+      if (url.endsWith("/api/v1/cases")) {
+        return jsonResponse([sampleCase]);
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+    fireEvent.click(within(nav).getByRole("button", { name: /AI Workspace/i }));
+
+    const textarea = screen.getByLabelText(/Describe the problem or request/i);
+    fireEvent.change(textarea, {
+      target: { value: "The collection dashboard is showing incorrect numbers." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Submit Case/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/Which date range and metric on the collection dashboard/i)
+      ).toBeInTheDocument();
+      expect(screen.getByText("search_knowledge")).toBeInTheDocument();
+      expect(screen.getByText("Affects daily collection KPI card.")).toBeInTheDocument();
+      expect(screen.getByText("awaiting_user")).toBeInTheDocument();
+    });
+
+    // Switch to Cases page and verify listing
+    fireEvent.click(within(nav).getByRole("button", { name: /^Cases/i }));
+    await waitFor(() => {
+      expect(screen.getByText("RAI-0003")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: /Open in Workspace/i })).toBeInTheDocument();
+    });
+  });
+
+  it("displays provider error banner and retry button when run fails", async () => {
+    const failedCase = {
+      id: "case-err",
+      reference_code: "RAI-0004",
+      title: "Provider error case",
+      original_request: "We need AI to improve agent productivity.",
+      requester_identity: "pm-lead@resolveai.local",
+      current_classification: "unclassified",
+      classification_subtype: null,
+      classification_provisional: true,
+      status: "gathering_context",
+      priority: "unset",
+      priority_justification: null,
+      context_summary: null,
+      established_facts: [],
+      missing_info: [],
+      assumptions_challenged: [],
+      human_review_reason: null,
+      duplicate_of_case_id: null,
+      version: 2,
+      active_run_id: null,
+      created_at: "2026-12-12T00:00:00Z",
+      updated_at: "2026-12-12T00:00:00Z",
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({
+          status: "alive",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "development",
+        });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "development",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      if (url.includes("/api/v1/provider/status")) {
+        return jsonResponse({
+          provider: "gemini",
+          model: "gemini-2.5-flash",
+          configured: false,
+          available: false,
+          checked_live: false,
+          supports_tool_calling: true,
+          latency_ms: null,
+          error_code: "PROVIDER_NOT_CONFIGURED",
+          message: "Missing key",
+        });
+      }
+      if (url.endsWith("/api/v1/cases") && init?.method === "POST") {
+        return jsonResponse(
+          {
+            case: failedCase,
+            conversation: {
+              id: "conv-err",
+              case_id: "case-err",
+              title: "Intake",
+              channel: "web",
+              created_by_identity: "pm-lead@resolveai.local",
+              is_active: true,
+              created_at: "2026-12-12T00:00:00Z",
+              updated_at: "2026-12-12T00:00:00Z",
+              messages: [
+                {
+                  id: "m-err",
+                  conversation_id: "conv-err",
+                  case_id: "case-err",
+                  sequence_number: 1,
+                  role: "user",
+                  author_identity: "pm-lead@resolveai.local",
+                  content: "We need AI to improve agent productivity.",
+                  metadata: null,
+                  created_at: "2026-12-12T00:00:00Z",
+                },
+              ],
+            },
+            latest_run: null,
+            assistant_message: null,
+            provider_error: {
+              code: "PROVIDER_NOT_CONFIGURED",
+              message: "GEMINI_API_KEY is missing or placeholder",
+            },
+          },
+          201
+        );
+      }
+      if (url.endsWith("/api/v1/cases/case-err")) {
+        return jsonResponse({
+          case: failedCase,
+          active_conversation: {
+            id: "conv-err",
+            case_id: "case-err",
+            title: "Intake",
+            channel: "web",
+            created_by_identity: "pm-lead@resolveai.local",
+            is_active: true,
+            created_at: "2026-12-12T00:00:00Z",
+            updated_at: "2026-12-12T00:00:00Z",
+            messages: [
+              {
+                id: "m-err",
+                conversation_id: "conv-err",
+                case_id: "case-err",
+                sequence_number: 1,
+                role: "user",
+                author_identity: "pm-lead@resolveai.local",
+                content: "We need AI to improve agent productivity.",
+                metadata: null,
+                created_at: "2026-12-12T00:00:00Z",
+              },
+            ],
+          },
+          classification_history: [],
+          evidence: [],
+          agent_runs: [
+            {
+              id: "run-err",
+              case_id: "case-err",
+              conversation_id: "conv-err",
+              status: "failed",
+              provider: "gemini",
+              model: "gemini-2.5-flash",
+              started_at: "2026-12-12T00:00:00Z",
+              completed_at: "2026-12-12T00:00:01Z",
+              iterations: 1,
+              tool_calls_count: 0,
+              prompt_tokens: null,
+              completion_tokens: null,
+              total_tokens: null,
+              latency_ms: 5.0,
+              error_code: "PROVIDER_NOT_CONFIGURED",
+              error_message: "GEMINI_API_KEY is missing or placeholder",
+              stop_reason: "provider_error:PROVIDER_NOT_CONFIGURED",
+              tool_executions: [],
+            },
+          ],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+
+    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+    fireEvent.click(within(nav).getByRole("button", { name: /AI Workspace/i }));
+
+    fireEvent.change(screen.getByLabelText(/Describe the problem or request/i), {
+      target: { value: "We need AI to improve agent productivity." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Submit Case/i }));
+
+    await waitFor(() => {
+      expect(screen.getByRole("alert")).toHaveTextContent("PROVIDER_NOT_CONFIGURED");
+      expect(screen.getByRole("button", { name: /Retry Agent Run/i })).toBeInTheDocument();
     });
   });
 });

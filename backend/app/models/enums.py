@@ -1,0 +1,99 @@
+"""Domain enumerations for Phase 1 cases, classification, evidence, and agent runs."""
+
+from enum import Enum
+
+
+class CaseClassification(str, Enum):
+    """Supported assignment-level request classifications."""
+
+    UNCLASSIFIED = "unclassified"
+    BUG = "bug"
+    NEW_FEATURE = "new_feature"
+    ENHANCEMENT = "enhancement"
+    CONFIGURATION_OPERATIONAL = "configuration_operational"
+    DUPLICATE = "duplicate"
+
+
+class CaseStatus(str, Enum):
+    """Validated workflow state machine statuses."""
+
+    SUBMITTED = "submitted"
+    GATHERING_CONTEXT = "gathering_context"
+    CLASSIFIED = "classified"
+    READY_FOR_INVESTIGATION = "ready_for_investigation"
+    READY_FOR_PRODUCT_PLANNING = "ready_for_product_planning"
+    AWAITING_USER = "awaiting_user"
+    AWAITING_HUMAN_REVIEW = "awaiting_human_review"
+    BLOCKED = "blocked"
+    ESCALATED = "escalated"
+    RESOLVED = "resolved"
+    REOPENED = "reopened"
+
+
+class CasePriority(str, Enum):
+    """Justified case priority levels."""
+
+    UNSET = "unset"
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+    CRITICAL = "critical"
+
+
+class MessageRole(str, Enum):
+    """Conversation message roles."""
+
+    USER = "user"
+    ASSISTANT = "assistant"
+    TOOL = "tool"
+    SYSTEM = "system"
+
+
+class EvidenceType(str, Enum):
+    """Categorization of recorded case evidence."""
+
+    USER_REPORT = "user_report"
+    KNOWLEDGE_POLICY = "knowledge_policy"
+    HISTORICAL_CASE = "historical_case"
+    TOOL_OBSERVATION = "tool_observation"
+    AGENT_INFERENCE = "agent_inference"
+    HUMAN_REVIEW = "human_review"
+
+
+class VerificationStatus(str, Enum):
+    """Distinguishes unverified user assertions from tool/policy-verified facts."""
+
+    UNVERIFIED_USER_CLAIM = "unverified_user_claim"
+    TOOL_VERIFIED = "tool_verified"
+    POLICY_VERIFIED = "policy_verified"
+    HUMAN_VERIFIED = "human_verified"
+    CONTRADICTED = "contradicted"
+
+
+class AgentRunStatus(str, Enum):
+    """Lifecycle status of an agent orchestration run."""
+
+    RUNNING = "running"
+    COMPLETED = "completed"
+    FAILED = "failed"
+    TIMED_OUT = "timed_out"
+    MAX_ITERATIONS_REACHED = "max_iterations_reached"
+    AWAITING_USER = "awaiting_user"
+    AWAITING_HUMAN_REVIEW = "awaiting_human_review"
+
+
+class KnowledgeCategory(str, Enum):
+    """Persistent knowledge record categories."""
+
+    BUSINESS_POLICY = "business_policy"
+    PRODUCT_DOC = "product_doc"
+    HISTORICAL_CASE = "historical_case"
+    HUMAN_FEEDBACK = "human_feedback"
+
+
+class KnowledgeStatus(str, Enum):
+    """Lifecycle status of a knowledge record."""
+
+    ACTIVE = "active"
+    OUTDATED = "outdated"
+    SUPERSEDED = "superseded"

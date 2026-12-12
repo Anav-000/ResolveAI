@@ -1,8 +1,10 @@
-import { CheckCircle2, Clock, Layers } from "lucide-react";
+import { useEffect, useState } from "react";
+import { CheckCircle2, Clock, Cpu, Layers } from "lucide-react";
 import { NAV_ITEMS } from "../components/navItems";
 import { ConnectivityPanel } from "../features/health/ConnectivityPanel";
 import type { SystemHealthState } from "../hooks/useSystemHealth";
-import type { NavSectionId } from "../types/api";
+import { fetchProviderStatus } from "../services/casesApi";
+import type { NavSectionId, ProviderStatusData } from "../types/api";
 
 interface OverviewPageProps {
   health: SystemHealthState;
@@ -10,11 +12,59 @@ interface OverviewPageProps {
 }
 
 export function OverviewPage({ health, onNavigate }: OverviewPageProps) {
+  const [providerStatus, setProviderStatus] = useState<ProviderStatusData | null>(null);
   const plannedModules = NAV_ITEMS.filter((item) => !item.implemented);
+  const implementedModules = NAV_ITEMS.filter(
+    (item) => item.implemented && item.id !== "overview"
+  );
+
+  useEffect(() => {
+    let active = true;
+    fetchProviderStatus(false)
+      .then((res) => {
+        if (active) setProviderStatus(res);
+      })
+      .catch(() => {
+        if (active) setProviderStatus(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="space-y-6">
       <ConnectivityPanel health={health} />
+
+      {providerStatus && (
+        <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Cpu className="h-4 w-4 text-indigo-400" />
+              <h2 className="text-base font-semibold text-slate-100">
+                LLM Provider Configuration
+              </h2>
+            </div>
+            <span
+              className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                providerStatus.configured && providerStatus.available
+                  ? "bg-emerald-500/15 text-emerald-300"
+                  : "bg-amber-500/15 text-amber-300"
+              }`}
+            >
+              {providerStatus.configured ? "Configured" : "Not Configured"}
+            </span>
+          </div>
+          <p className="mt-2 text-xs text-slate-300">
+            Provider: <span className="font-mono">{providerStatus.provider}</span> • Model:{" "}
+            <span className="font-mono">{providerStatus.model}</span> • Tool Calling:{" "}
+            <span className="font-mono">
+              {providerStatus.supports_tool_calling ? "Supported" : "No"}
+            </span>
+          </p>
+          <p className="mt-1 text-xs text-slate-400">{providerStatus.message}</p>
+        </section>
+      )}
 
       <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-5">
         <div className="flex items-center gap-2">
@@ -42,6 +92,24 @@ export function OverviewPage({ health, onNavigate }: OverviewPageProps) {
               Alembic migrations, standard API envelopes, and React/Vite shell.
             </p>
           </div>
+
+          {implementedModules.map((mod) => (
+            <button
+              key={mod.id}
+              type="button"
+              onClick={() => onNavigate(mod.id)}
+              className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-4 text-left transition hover:bg-emerald-500/10"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-slate-100">{mod.label}</span>
+                <span className="inline-flex items-center gap-1 rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Live ({mod.phase})
+                </span>
+              </div>
+              <p className="mt-2 text-xs leading-relaxed text-slate-300">{mod.description}</p>
+            </button>
+          ))}
 
           {plannedModules.map((mod) => (
             <button

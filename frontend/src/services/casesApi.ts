@@ -1,0 +1,101 @@
+import { getApiBaseUrl } from "./healthApi";
+import type {
+  ApiEnvelope,
+  CaseDetailData,
+  CaseInteractionData,
+  CaseSummary,
+  KnowledgeRecordItem,
+  ProviderStatusData,
+} from "../types/api";
+
+async function requestApi<T>(
+  path: string,
+  options?: RequestInit
+): Promise<T> {
+  const url = `${getApiBaseUrl()}${path}`;
+  const response = await fetch(url, {
+    ...options,
+    headers: {
+      Accept: "application/json",
+      "Content-Type": "application/json",
+      ...(options?.headers ?? {}),
+    },
+  });
+
+  const payload = (await response.json()) as ApiEnvelope<T>;
+  if (!response.ok || payload.status === "error" || payload.data === null) {
+    const errMsg =
+      payload.error?.message ?? `Request failed with status ${response.status}`;
+    const errCode = payload.error?.code ?? `HTTP_${response.status}`;
+    const error = new Error(errMsg) as Error & { code?: string };
+    error.code = errCode;
+    throw error;
+  }
+  return payload.data;
+}
+
+export async function listCases(params?: {
+  status?: string;
+  classification?: string;
+  search?: string;
+}): Promise<CaseSummary[]> {
+  const qs = new URLSearchParams();
+  if (params?.status) qs.set("status", params.status);
+  if (params?.classification) qs.set("classification", params.classification);
+  if (params?.search) qs.set("search", params.search);
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return requestApi<CaseSummary[]>(`/api/v1/cases${suffix}`, { method: "GET" });
+}
+
+export async function getCaseDetail(caseId: string): Promise<CaseDetailData> {
+  return requestApi<CaseDetailData>(`/api/v1/cases/${caseId}`, { method: "GET" });
+}
+
+export async function createCase(payload: {
+  request_text: string;
+  title?: string;
+  run_agent?: boolean;
+}): Promise<CaseInteractionData> {
+  return requestApi<CaseInteractionData>("/api/v1/cases", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function submitFollowupMessage(
+  caseId: string,
+  payload: { content: string; conversation_id?: string; run_agent?: boolean }
+): Promise<CaseInteractionData> {
+  return requestApi<CaseInteractionData>(`/api/v1/cases/${caseId}/messages`, {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function retryAgentRun(
+  caseId: string,
+  conversationId?: string
+): Promise<CaseInteractionData> {
+  return requestApi<CaseInteractionData>(`/api/v1/cases/${caseId}/runs`, {
+    method: "POST",
+    body: JSON.stringify(
+      conversationId ? { conversation_id: conversationId } : {}
+    ),
+  });
+}
+
+export async function fetchProviderStatus(
+  verifyLive = false
+): Promise<ProviderStatusData> {
+  return requestApi<ProviderStatusData>(
+    `/api/v1/provider/status?verify_live=${verifyLive ? "true" : "false"}`,
+    { method: "GET" }
+  );
+}
+
+export async function listKnowledge(query?: string): Promise<KnowledgeRecordItem[]> {
+  const suffix = query ? `?query=${encodeURIComponent(query)}` : "";
+  return requestApi<KnowledgeRecordItem[]>(`/api/v1/knowledge${suffix}`, {
+    method: "GET",
+  });
+}
