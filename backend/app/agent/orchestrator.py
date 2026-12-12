@@ -25,6 +25,88 @@ from app.tools.registry import ENGINEERING_TOOL_STATUSES, ToolRegistry, ToolRunt
 
 logger = get_logger(__name__)
 
+_COMPACT_PRESERVE_KEYS = (
+    "status",
+    "ok",
+    "error",
+    "error_code",
+    "evidence_id",
+    "investigation_id",
+    "workspace_id",
+    "patch_id",
+    "attempt_number",
+    "validation_status",
+    "application_status",
+    "rollback_status",
+    "rollback_verified",
+    "test_execution_id",
+    "command_identifier",
+    "tests_passed",
+    "exit_code",
+    "passed_count",
+    "failed_count",
+    "timed_out",
+    "remaining_patch_attempts",
+    "reproduction_status",
+    "escalation_id",
+    "review_id",
+    "git_branch",
+    "commit_sha",
+    "classification",
+    "file_path",
+    "start_line",
+    "end_line",
+    "total_lines",
+    "entries_count",
+    "count",
+    "matches_count",
+    "endpoint",
+    "status_code",
+)
+
+
+def _compact_tool_result_dict(result: dict[str, object]) -> dict[str, object]:
+    """Shrink stale tool output payloads from older iterations while preserving IDs and outcomes."""
+    if result.get("compacted"):
+        return result
+    compact: dict[str, object] = {"compacted": True}
+    for key in _COMPACT_PRESERVE_KEYS:
+        if key in result:
+            compact[key] = result[key]
+    if "message" in result:
+        compact["message"] = str(result["message"])[:180]
+    if "stderr_excerpt" in result and result["stderr_excerpt"]:
+        compact["stderr_excerpt"] = str(result["stderr_excerpt"])[:180]
+    return compact
+
+
+def _compact_older_tool_messages(
+    conversation_messages: list[ProviderMessage],
+    *,
+    keep_recent_tool_turns: int = 2,
+) -> None:
+    """
+    Replace bulky outputs in older `role="tool"` turns while keeping the latest
+    `keep_recent_tool_turns` full and NEVER altering `role="model"` entries
+    (`raw_provider_payload` / Gemini `thought_signature`).
+    """
+    tool_indices = [idx for idx, msg in enumerate(conversation_messages) if msg.role == "tool"]
+    if len(tool_indices) <= keep_recent_tool_turns:
+        return
+    for idx in tool_indices[:-keep_recent_tool_turns]:
+        msg = conversation_messages[idx]
+        conversation_messages[idx] = ProviderMessage(
+            role="tool",
+            tool_results=[
+                ToolCallResultPayload(
+                    call_id=tr.call_id,
+                    name=tr.name,
+                    output=_compact_tool_result_dict(tr.output),
+                )
+                for tr in msg.tool_results
+            ],
+        )
+
 
 class ConcurrentRunError(AppError):
     """Raised when an agent run is already active on the same case."""
@@ -266,9 +348,20 @@ class AgentOrchestrator:
                 conversation_messages.append(
                     ProviderMessage(role="tool", tool_results=tool_results)
                 )
+                _compact_older_tool_messages(conversation_messages, keep_recent_tool_turns=2)
 
                 if limit_hit and stop_reason == "repeated_identical_tool_calls":
                     run_status = AgentRunStatus.MAX_ITERATIONS_REACHED
+                    break
+                if has_token_usage and total_tokens >= self.settings.agent_max_tokens_per_run:
+                    run_status = AgentRunStatus.MAX_ITERATIONS_REACHED
+                    stop_reason = "token_budget_reached"
+                    final_text = (
+                        f"I reached the configured per-run token budget "
+                        f"({total_tokens} / {self.settings.agent_max_tokens_per_run} tokens). "
+                        "All verified evidence, investigation progress, and workspace state have been saved; "
+                        "you can safely resume this case to continue."
+                    )
                     break
             else:
                 run_status = AgentRunStatus.MAX_ITERATIONS_REACHED

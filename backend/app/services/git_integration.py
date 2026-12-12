@@ -2,9 +2,11 @@
 
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import shutil
+import stat
 import subprocess
 from typing import Any
 
@@ -20,7 +22,11 @@ from app.models import (
     PatchAttempt,
     TestExecution,
 )
-from app.services.workspace_manager import BASELINE_SANDBOX_ROOT, MODIFIABLE_SOURCE_FILES
+from app.services.workspace_manager import (
+    BASELINE_SANDBOX_ROOT,
+    MODIFIABLE_SOURCE_FILES,
+    compute_tree_hash,
+)
 
 
 @dataclass
@@ -42,42 +48,128 @@ def _is_github_configured(settings: Settings) -> tuple[bool, str | None]:
     return True, None
 
 
-def _run_git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
+def _redact(text: str, secret: str | None) -> str:
+    if not secret:
+        return text
+    return text.replace(secret, "[REDACTED]")
+
+
+def _clean_git_env() -> dict[str, str]:
+    env = {"GIT_TERMINAL_PROMPT": "0"}
+    for key in ("PATH", "SYSTEMROOT", "HOME", "USERPROFILE", "TMP", "TEMP"):
+        val = os.environ.get(key)
+        if val:
+            env[key] = val
+    return env
+
+
+def _run_git(args: list[str], cwd: Path, secret: str | None = None) -> subprocess.CompletedProcess[str]:
+    proc = subprocess.run(
         ["git", *args],
         cwd=str(cwd),
+        env=_clean_git_env(),
         capture_output=True,
         text=True,
         shell=False,
         check=False,
     )
+    if secret:
+        proc.stdout = _redact(proc.stdout, secret)
+        proc.stderr = _redact(proc.stderr, secret)
+    return proc
 
 
-def create_isolated_fix_branch_and_commit(
-    *,
-    case: Case,
-    ws: EngineeringWorkspace,
-    patch: PatchAttempt,
-    settings: Settings,
-) -> GitBranchResult:
+def _handle_remove_readonly(func: Any, path: str, _exc: BaseException) -> None:
+    os.chmod(path, stat.S_IWRITE)
+    func(path)
+
+
+def _prepare_review_repo(review_repo: Path, settings: Settings) -> None:
     """
-    Create a dedicated sandbox Git repository and fix branch inside the workspace,
-    commit ONLY validated sandbox changes, and return the real branch, commit SHA, and diff.
-
-    Never switches or mutates ResolveAI's main working directory branch and never
-    includes platform source or secret files.
+    Prepare an isolated review repository rooted at the sandbox baseline.
+    When GitHub is configured, clone the dedicated sandbox remote base branch
+    so the resulting branch shares commit history with the remote repository
+    (never keeping credentials in `.git/config`). Otherwise create an isolated
+    local snapshot repository for offline verification.
     """
-    ws_root = Path(ws.workspace_path)
-    ws_sandbox = ws_root / "sandbox"
-    review_repo = ws_root / "git_review"
     if review_repo.exists():
-        shutil.rmtree(review_repo, ignore_errors=True)
-    review_repo.mkdir(parents=True, exist_ok=True)
+        shutil.rmtree(review_repo, onexc=_handle_remove_readonly)
 
-    # Initialize a dedicated sandbox-only repository with baseline sandbox files
+    configured, _ = _is_github_configured(settings)
+    if configured:
+        owner = (settings.github_repo_owner or "").strip()
+        repo = (settings.github_repo_name or "").strip()
+        token = (settings.github_token or "").strip()
+        auth_url = f"https://x-access-token:{token}@github.com/{owner}/{repo}.git"
+        safe_url = f"https://github.com/{owner}/{repo}.git"
+
+        review_repo.parent.mkdir(parents=True, exist_ok=True)
+        clone_proc = _run_git(
+            [
+                "-c",
+                "core.autocrlf=false",
+                "clone",
+                "--branch",
+                settings.github_base_branch,
+                "--single-branch",
+                "--depth",
+                "1",
+                auth_url,
+                str(review_repo),
+            ],
+            cwd=review_repo.parent,
+            secret=token,
+        )
+        if clone_proc.returncode != 0:
+            raise AppError(
+                message=f"Failed to clone sandbox remote '{owner}/{repo}' ({settings.github_base_branch}): {clone_proc.stderr.strip()}",
+                code="GIT_REMOTE_CLONE_FAILED",
+                status_code=502,
+            )
+
+        # Strip credentials from .git/config immediately after cloning
+        _run_git(["remote", "set-url", "origin", safe_url], review_repo, secret=token)
+        _run_git(["config", "core.autocrlf", "false"], review_repo)
+        _run_git(["config", "user.name", "ResolveAI Engineering Bot"], review_repo)
+        _run_git(["config", "user.email", "resolveai-bot@resolveai.local"], review_repo)
+
+        remote_sandbox = review_repo / "sandbox"
+        if not remote_sandbox.is_dir():
+            raise AppError(
+                message=f"Remote repository '{owner}/{repo}' is missing the 'sandbox/' baseline directory",
+                code="REMOTE_BASELINE_MISSING",
+                status_code=409,
+            )
+
+        def _lf_hash(root: Path) -> str:
+            import hashlib
+
+            h = hashlib.sha256()
+            files = [
+                p
+                for sub in ("collection_app", "tests")
+                if (root / sub).exists()
+                for p in sorted((root / sub).rglob("*.py"))
+                if "__pycache__" not in p.parts
+            ]
+            for p in sorted(files):
+                h.update(p.relative_to(root).as_posix().encode("utf-8"))
+                h.update(b"\x00")
+                h.update(p.read_bytes().replace(b"\r\n", b"\n"))
+                h.update(b"\x00")
+            return h.hexdigest()
+
+        if _lf_hash(remote_sandbox) != _lf_hash(BASELINE_SANDBOX_ROOT):
+            raise AppError(
+                message=f"Remote repository '{owner}/{repo}' sandbox baseline does not match ResolveAI local baseline",
+                code="REMOTE_BASELINE_MISMATCH",
+                status_code=409,
+            )
+        return
+
+    review_repo.mkdir(parents=True, exist_ok=True)
     init_proc = _run_git(["init", "-b", settings.github_base_branch], review_repo)
     if init_proc.returncode != 0:
-        # Fallback for older git versions without -b
         init_proc = _run_git(["init"], review_repo)
         if init_proc.returncode != 0:
             raise AppError(
@@ -102,6 +194,26 @@ def create_isolated_fix_branch_and_commit(
             code="GIT_COMMIT_FAILED",
             status_code=500,
         )
+
+
+def create_isolated_fix_branch_and_commit(
+    *,
+    case: Case,
+    ws: EngineeringWorkspace,
+    patch: PatchAttempt,
+    settings: Settings,
+) -> GitBranchResult:
+    """
+    Create a dedicated sandbox Git fix branch inside the workspace,
+    commit ONLY validated sandbox changes, and return the real branch, commit SHA, and diff.
+
+    Never switches or mutates ResolveAI's main working directory branch and never
+    includes platform source or secret files.
+    """
+    ws_root = Path(ws.workspace_path)
+    ws_sandbox = ws_root / "sandbox"
+    review_repo = ws_root / "git_review"
+    _prepare_review_repo(review_repo, settings)
 
     safe_ref = re.sub(r"[^a-z0-9-]+", "-", case.reference_code.lower()).strip("-")
     branch_name = f"{settings.github_allowed_branch_prefix}{safe_ref}-{patch.id[:8]}"
@@ -139,6 +251,15 @@ def create_isolated_fix_branch_and_commit(
 
     diff_proc = _run_git(["diff", "--cached"], review_repo)
     git_diff = diff_proc.stdout
+    names_proc = _run_git(["diff", "--cached", "--name-only"], review_repo)
+    staged_names = [line.strip() for line in names_proc.stdout.splitlines() if line.strip()]
+    allowed_staged = {f"sandbox/{rel}" for rel in MODIFIABLE_SOURCE_FILES}
+    if not staged_names or any(name not in allowed_staged for name in staged_names):
+        raise AppError(
+            message=f"Staged diff contains unexpected or empty files: {staged_names}",
+            code="UNAUTHORISED_GIT_DIFF",
+            status_code=400,
+        )
 
     commit_msg = f"fix(sandbox): resolve {case.reference_code} (patch attempt #{patch.attempt_number})"
     commit_proc = _run_git(["commit", "-m", commit_msg], review_repo)
@@ -194,16 +315,15 @@ def create_github_pr_if_configured(
             status_code=409,
         )
 
-    if not review.git_branch or not review.commit_sha:
-        branch_res = create_isolated_fix_branch_and_commit(
-            case=case, ws=ws, patch=patch, settings=settings
-        )
-        review.git_branch = branch_res.branch_name
-        review.commit_sha = branch_res.commit_sha
-        review.git_diff = branch_res.git_diff
-
     configured, missing_reason = _is_github_configured(settings)
     if not configured:
+        if not review.git_branch or not review.commit_sha:
+            branch_res = create_isolated_fix_branch_and_commit(
+                case=case, ws=ws, patch=patch, settings=settings
+            )
+            review.git_branch = branch_res.branch_name
+            review.commit_sha = branch_res.commit_sha
+            review.git_diff = branch_res.git_diff
         review.integration_status = "local_branch_only_github_unconfigured"
         review.failure_details = (
             f"{missing_reason}. Genuine local Git branch '{review.git_branch}' "
@@ -211,25 +331,33 @@ def create_github_pr_if_configured(
         )
         return review
 
+    review_repo = Path(ws.workspace_path) / "git_review"
+    has_origin = (
+        review_repo.exists()
+        and _run_git(["remote", "get-url", "origin"], review_repo).returncode == 0
+    )
+    if not review.git_branch or not review.commit_sha or not has_origin:
+        branch_res = create_isolated_fix_branch_and_commit(
+            case=case, ws=ws, patch=patch, settings=settings
+        )
+        review.git_branch = branch_res.branch_name
+        review.commit_sha = branch_res.commit_sha
+        review.git_diff = branch_res.git_diff
+
     owner = (settings.github_repo_owner or "").strip()
     repo = (settings.github_repo_name or "").strip()
     token = (settings.github_token or "").strip()
-    review_repo = Path(ws.workspace_path) / "git_review"
     remote_url = f"https://x-access-token:{token}@github.com/{owner}/{repo}.git"
 
     # Push isolated fix branch without exposing token in logs/DB
-    push_proc = subprocess.run(
-        ["git", "push", remote_url, f"HEAD:refs/heads/{review.git_branch}"],
-        cwd=str(review_repo),
-        capture_output=True,
-        text=True,
-        shell=False,
-        check=False,
+    push_proc = _run_git(
+        ["push", remote_url, f"HEAD:refs/heads/{review.git_branch}"],
+        cwd=review_repo,
+        secret=token,
     )
     if push_proc.returncode != 0:
-        sanitized_err = push_proc.stderr.replace(token, "[REDACTED]")
         review.integration_status = "pr_failed"
-        review.failure_details = f"Git push failed: {sanitized_err.strip()}"
+        review.failure_details = f"Git push failed: {push_proc.stderr.strip()}"
         return review
 
     pr_body = (

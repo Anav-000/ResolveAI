@@ -129,7 +129,8 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 
 ### Agent Loop & Concurrent Execution Protection
 - `AgentOrchestrator.run_turn` (`app/agent/orchestrator.py`) acquires an atomic DB concurrency lock (`Case.active_run_id` + optimistic `Case.version` check -> `409 CONCURRENT_AGENT_RUN` on conflict) and releases it in `finally`.
-- Enforces `AGENT_MAX_ITERATIONS` (8), `AGENT_MAX_TOOL_CALLS` (12), `AGENT_MAX_DURATION_SECONDS` (60s), and repeated identical tool call prevention (`seen_tool_signatures`).
+- Enforces `AGENT_MAX_ITERATIONS` (8; `18` for engineering), `AGENT_MAX_TOOL_CALLS` (12; `26` for engineering), `AGENT_MAX_DURATION_SECONDS` (90s), `AGENT_MAX_TOKENS_PER_RUN` (100,000 tokens with safe resumable persistence via `stop_reason="token_budget_reached"`), and repeated identical tool call prevention (`seen_tool_signatures`).
+- Compacts older `role="tool"` payloads beyond the latest 2 turns while keeping `role="model"` entries (`raw_provider_payload` / Gemini `thought_signature`) untouched, strips redundant Pydantic schema `"title"` keys, and omits redundant intake context tools during engineering runs.
 - Tracks real `prompt_tokens`, `completion_tokens`, `total_tokens`, `latency_ms`, `iterations`, `tool_calls_count`, and `stop_reason` on `AgentRun`.
 
 ### Context Management & Prompt Injection Defense
@@ -159,12 +160,13 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - Modifiable files are restricted strictly to `MODIFIABLE_SOURCE_FILES` (`dashboard.py`, `payments.py`, `reports.py`, `models.py`, `api.py`). `tests/` and compliance calling rules (`calling.py`, `config.py`) are immutable and verified by SHA-256 hash before patching and testing (`IMMUTABLE_TESTS_MODIFIED`).
 
 ### Patch Validation & Test Runner Isolation
-- Candidate edits (`propose_patch`) validate target uniqueness, max changed files (`3`), max patch size (`32 KB`), max file size (`64 KB`), and Python AST safety (`validate_python_ast` blocks disallowed imports like `os`/`subprocess`/`socket`, `eval`/`exec`/`open`, and dunder escapes).
-- `run_workspace_tests()` checks if Docker is available (`docker_isolated` with `--network=none`, `--cap-drop=ALL`, read-only tests mount). When Docker daemon is unavailable, it executes predefined `pytest` commands via `restricted_ast_validated_subprocess` with secrets stripped from `env` and strict timeout (`20s`).
+- Candidate edits (`propose_patch`) validate target uniqueness, max changed files (`3`), max patch size (`32 KB`), max file size (`64 KB`), and Python AST safety (`validate_python_ast` blocks disallowed imports like `os`/`subprocess`/`socket`, `eval`/`exec`/`open`, and dunder escapes). AST validation is defense-in-depth syntax/import screening, **not** execution isolation.
+- `run_workspace_tests()` builds and executes candidate test suites inside the non-root container image `resolveai-sandbox-runner:latest` (`sandbox/Dockerfile.runner`, UID `10001`) with `--network=none`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--read-only` rootfs, `--tmpfs /tmp:rw,noexec,nosuid,size=64m`, `--pids-limit=128`, `--memory=256m`, `--cpus=1.0`, `-v <sandbox>:/work/sandbox:ro`, zero host secrets in env, and `docker rm -f` cleanup on timeout (`docker_isolated`).
+- Host subprocess execution of AI-generated Python is **disabled by default** (`SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false`): when Docker daemon or runner image is unavailable, `run_workspace_tests()` fails closed with `DOCKER_ISOLATION_UNAVAILABLE` rather than running untrusted code on the host.
 
 ### Failed-Test Recovery, Git Branching & PR Approval Gate
 - If any candidate patch fails `pytest` or times out, `run_sandbox_tests` automatically restores the pre-patch byte snapshot (`rollback_snapshot`), verifies `post_rollback_hash == pre_patch_hash`, records `rolled_back`, blocks PR creation, and prevents duplicate identical patch proposals.
-- Bounded to `SANDBOX_MAX_PATCH_ATTEMPTS=2` attempts; exhausting attempts or hitting unresolvable failures triggers `escalate_investigation` (`EscalationRecord` with reproduction steps, evidence, attempted patches, and test failure stdout).
-- Passing tests allow `request_engineering_review`, which initializes a sandbox-only Git repository (`git_review`), commits ONLY the validated sandbox diff on `resolveai/fix-<ref>-<patch>`, records the real commit SHA, and gates `create_github_pr_if_configured()` behind explicit human approval (`EngineeringReview.approval_status == "approved"`) and passing tests.
+- Bounded to `SANDBOX_MAX_PATCH_ATTEMPTS=2` attempts and `AGENT_MAX_TOKENS_PER_RUN=100000` per turn; exhausting attempts or budgets persists complete state for escalation or resumption.
+- Passing tests allow `request_engineering_review`, which clones the dedicated sandbox remote `Anav-000/ResolveAI-Sandbox` (`main` baseline when configured, stripping credentials from `.git/config`), verifies the baseline matches `BASELINE_SANDBOX_ROOT`, commits ONLY `MODIFIABLE_SOURCE_FILES` under `sandbox/` on `resolveai/fix-<ref>-<patch>`, records the real commit SHA, and gates `create_github_pr_if_configured()` behind explicit human approval (`EngineeringReview.approval_status == "approved"`) and passing tests. Pull requests are never auto-merged.
 
 

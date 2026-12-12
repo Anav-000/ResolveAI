@@ -40,14 +40,19 @@ def _build_client(
         finally:
             db.close()
 
-    cfg = Settings(
-        environment="test",
-        log_level="WARNING",
-        sandbox_workspaces_dir=str(tmp_path / "workspaces"),
-        sandbox_use_docker_if_available=False,
-        sandbox_max_patch_attempts=2,
-        **overrides,
-    )
+    cfg_kwargs: dict[str, Any] = {
+        "environment": "test",
+        "log_level": "WARNING",
+        "sandbox_workspaces_dir": str(tmp_path / "workspaces"),
+        "sandbox_use_docker_if_available": False,
+        "sandbox_allow_host_subprocess_fallback": True,
+        "sandbox_max_patch_attempts": 2,
+        "github_token": None,
+        "github_repo_owner": None,
+        "github_repo_name": None,
+    }
+    cfg_kwargs.update(overrides)
+    cfg = Settings(**cfg_kwargs)
     app = create_app(custom_settings=cfg)
     app.dependency_overrides[get_db_engine] = lambda: engine
     app.dependency_overrides[get_db] = _override_db
@@ -565,3 +570,115 @@ def test_investigation_survives_provider_failure_and_resumes_cleanly(
         resume_res = client.post(f"/api/v1/cases/{case_id}/runs")
         assert resume_res.status_code == 200
         assert "Resumed investigation cleanly" in resume_res.json()["data"]["assistant_message"]["content"]
+
+
+def test_token_budget_stops_cleanly_and_preserves_resumable_state(
+    test_engine: Engine, tmp_path: Path
+) -> None:
+    call_count = 0
+
+    def handler(_sys: str, messages: list[ProviderMessage], _tools: list[ToolSpec]) -> ProviderResponse:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return ProviderResponse(
+                tool_calls=[
+                    ToolCallRequest(
+                        call_id="t1",
+                        name="list_sandbox_files",
+                        arguments={"include_tests": False},
+                    )
+                ],
+                prompt_tokens=4500,
+                completion_tokens=600,
+                total_tokens=5100,
+            )
+        return ProviderResponse(
+            text="Resumed cleanly after prior token budget stop.",
+            prompt_tokens=300,
+            completion_tokens=50,
+            total_tokens=350,
+        )
+
+    provider = DeterministicFakeProvider(handler=handler)
+    with _build_client(test_engine, provider, tmp_path, agent_max_tokens_per_run=5000) as client:
+        c = client.post(
+            "/api/v1/cases",
+            json={"request_text": "Investigate dashboard issue under token cap.", "run_agent": False},
+        ).json()["data"]["case"]
+        case_id = c["id"]
+
+        run1 = client.post(f"/api/v1/cases/{case_id}/investigation/start")
+        assert run1.status_code == 200
+        run1_data = run1.json()["data"]["latest_run"]
+        assert run1_data["stop_reason"] == "token_budget_reached"
+        assert run1_data["total_tokens"] == 5100
+        assert "token budget" in run1.json()["data"]["assistant_message"]["content"].lower()
+
+        inv = client.get(f"/api/v1/cases/{case_id}/investigation").json()["data"]
+        assert inv is not None
+        assert inv["status"] == "investigating"
+
+        run2 = client.post(f"/api/v1/cases/{case_id}/runs")
+        assert run2.status_code == 200
+        assert run2.json()["data"]["latest_run"]["stop_reason"] == "model_final_response"
+        assert "Resumed cleanly" in run2.json()["data"]["assistant_message"]["content"]
+
+
+def test_compaction_preserves_raw_provider_payload_and_shrinks_stale_tools() -> None:
+    from app.agent.orchestrator import _compact_older_tool_messages
+    from app.agent.provider import ToolCallResultPayload
+
+    raw_sig = {"role": "model", "parts": [{"thought_signature": "sig-xyz", "text": "thinking"}]}
+    msgs: list[ProviderMessage] = [
+        ProviderMessage(role="user", text="start"),
+        ProviderMessage(role="model", raw_provider_payload=raw_sig),
+        ProviderMessage(
+            role="tool",
+            tool_results=[
+                ToolCallResultPayload(
+                    call_id="c1",
+                    name="read_sandbox_source",
+                    output={
+                        "file_path": "collection_app/services/reports.py",
+                        "total_lines": 90,
+                        "content": "X" * 3000,
+                    },
+                )
+            ],
+        ),
+        ProviderMessage(role="model", raw_provider_payload=raw_sig),
+        ProviderMessage(
+            role="tool",
+            tool_results=[
+                ToolCallResultPayload(
+                    call_id="c2",
+                    name="run_sandbox_tests",
+                    output={"exit_code": 1, "output_excerpt": "Y" * 900},
+                )
+            ],
+        ),
+        ProviderMessage(role="model", raw_provider_payload=raw_sig),
+        ProviderMessage(
+            role="tool",
+            tool_results=[
+                ToolCallResultPayload(
+                    call_id="c3",
+                    name="inspect_sandbox_api",
+                    output={"status_code": 200, "response": {"items": [1, 2, 3]}},
+                )
+            ],
+        ),
+    ]
+
+    _compact_older_tool_messages(msgs, keep_recent_tool_turns=2)
+
+    assert msgs[1].raw_provider_payload == raw_sig
+    assert msgs[3].raw_provider_payload == raw_sig
+    assert msgs[5].raw_provider_payload == raw_sig
+    assert msgs[2].tool_results[0].output["compacted"] is True
+    assert "content" not in msgs[2].tool_results[0].output
+    assert msgs[2].tool_results[0].output["file_path"] == "collection_app/services/reports.py"
+    # Latest two tool turns remain intact
+    assert "output_excerpt" in msgs[4].tool_results[0].output
+    assert "response" in msgs[6].tool_results[0].output

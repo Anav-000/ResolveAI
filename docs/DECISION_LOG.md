@@ -39,11 +39,12 @@
 - **Context**: Full authentication/RBAC is scheduled for Phase 4, but Phase 1–2 tools require permission boundaries.
 - **Selected Approach**: `get_trusted_actor()` derives actor identity and `ROLE_PERMISSIONS` strictly from server configuration (`DEV_USER_ROLE`, `DEV_USER_EMAIL`), never trusting client-supplied role claims.
 
-## ADR-009: Docker-First + AST-Validated Restricted Subprocess & Dedicated Sandbox Git Repo
-- **Status**: Accepted (Phase 2)
-- **Context**: Docker Desktop daemon may not be running in all local review environments, and executing arbitrary model-generated Python or cloning `.git` inside restricted Windows sandboxes has security and MSYS2 lock risks.
+## ADR-009: Fail-Closed Docker Sandbox Isolation, Remote Sandbox PR Clone, and Token Budget/Compaction
+- **Status**: Accepted (Phase 2, Updated in Phase 2 Integration Corrections)
+- **Context**: Host subprocess fallback cannot isolate untrusted AI-generated Python; local `git init` review snapshots fail GitHub PR creation (`unrelated histories`) against an initialized remote baseline; and unbounded multi-turn engineering loops caused Scenario 5 to consume `151,013` tokens.
 - **Selected Approach**:
-  1. `DockerRunner` (`--network=none`, `--cap-drop=ALL`, read-only tests) when Docker daemon is reachable; otherwise `restricted_ast_validated_subprocess` enforcing strict Python AST import/call allowlists, SHA-256 test immutability checks, and stripped env vars.
-  2. Dedicated sandbox-only Git repository (`git_review` initialized from `BASELINE_SANDBOX_ROOT`) for fix branches/commits, ensuring platform code and `.env` secrets can never be included in a branch or PR.
-  3. Context-aware tool exposure (`core`+`intake` during intake; `core`+`engineering` during investigation) plus final `role="user"` turn normalization for Gemini `generateContent`.
+  1. Build dedicated non-root `sandbox/Dockerfile.runner` (`resolveai-sandbox-runner:latest`, UID `10001`) and execute pytest with `--network=none`, `--cap-drop=ALL`, `--security-opt=no-new-privileges`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=64m`, `--pids-limit=128`, `--memory=256m`, `--cpus=1.0`, `-v <sandbox>:/work/sandbox:ro`, zero host secrets, and `docker rm -f` timeout cleanup. Disable host subprocess fallback by default (`SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false`), failing safely with `DOCKER_ISOLATION_UNAVAILABLE`. AST screening remains pre-execution hygiene only, never security isolation.
+  2. When GitHub is configured, clone `Anav-000/ResolveAI-Sandbox` (`main`, baseline verified against local `BASELINE_SANDBOX_ROOT`, credentials stripped immediately from `.git/config`) before creating `resolveai/fix-...` branches and PRs (`github_base_branch="main"`). Keep local `git init` only when GitHub is unconfigured for offline unit tests.
+  3. Reduce token overhead cleanly by compacting stale `role="tool"` turns beyond the latest 2 while preserving `role="model"` (`raw_provider_payload` / Gemini `thought_signature`), bounding tool preview sizes (full data persisted in DB), stripping Pydantic JSON Schema `"title"` keys, scoping context tools out of engineering turns, and enforcing `AGENT_MAX_TOKENS_PER_RUN=100000` with resumable saved state.
+- **Rejected**: Leaving host subprocess fallback enabled by default, claiming AST validation is isolation, or dropping model `thought_signature` payloads during history trimming.
 

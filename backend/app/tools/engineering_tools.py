@@ -58,7 +58,7 @@ class InspectApplicationLogsInput(BaseModel):
     level: Literal["INFO", "WARNING", "ERROR"] | None = None
     component: str | None = Field(default=None, max_length=100)
     contains: str | None = Field(default=None, max_length=100)
-    limit: int = Field(default=20, ge=1, le=50)
+    limit: int = Field(default=10, ge=1, le=20)
 
 
 class QuerySandboxRecordsInput(BaseModel):
@@ -251,13 +251,13 @@ def handle_inspect_sandbox_api(ctx: Any, args: InspectSandboxApiInput) -> dict[s
     try:
         body: Any = res.json()
     except Exception:
-        body = res.text[:2000]
+        body = res.text[:800]
 
-    # Bound rows list so tool output stays compact
-    if isinstance(body, dict) and isinstance(body.get("items"), list) and len(body["items"]) > 12:
-        body = {**body, "items": body["items"][:12], "items_truncated": True}
-    if isinstance(body, dict) and isinstance(body.get("rows"), list) and len(body["rows"]) > 12:
-        body = {**body, "rows": body["rows"][:12], "rows_truncated": True}
+    # Bound rows list so tool output stays compact while full API record lives in DB evidence
+    if isinstance(body, dict) and isinstance(body.get("items"), list) and len(body["items"]) > 6:
+        body = {**body, "items": body["items"][:6], "items_truncated": True, "total_items": len(body["items"])}
+    if isinstance(body, dict) and isinstance(body.get("rows"), list) and len(body["rows"]) > 6:
+        body = {**body, "rows": body["rows"][:6], "rows_truncated": True, "total_rows": len(body["rows"])}
 
     ev_id = _record_tool_evidence(
         ctx.db,
@@ -294,11 +294,15 @@ def handle_inspect_application_logs(ctx: Any, args: InspectApplicationLogsInput)
         contains=args.contains,
         limit=args.limit,
     )
+    compact_entries = [
+        {**e, "message": str(e.get("message", ""))[:180]} if isinstance(e, dict) else e
+        for e in entries
+    ]
     return {
         "workspace_id": ws.id,
         "log_file": "data/sandbox_app.log",
-        "entries_count": len(entries),
-        "entries": entries,
+        "entries_count": len(compact_entries),
+        "entries": compact_entries,
     }
 
 
@@ -386,7 +390,14 @@ def handle_query_sandbox_records(ctx: Any, args: QuerySandboxRecordsInput) -> di
         provenance=f"isolated_workspace:{ws.id}",
         verification=VerificationStatus.TOOL_VERIFIED,
     )
-    return {**result, "evidence_id": ev_id}
+    compact_result = dict(result)
+    if isinstance(compact_result.get("records"), list) and len(compact_result["records"]) > 6:
+        compact_result["records"] = compact_result["records"][:6]
+        compact_result["records_truncated"] = True
+    if isinstance(compact_result.get("accounts"), list) and len(compact_result["accounts"]) > 6:
+        compact_result["accounts"] = compact_result["accounts"][:6]
+        compact_result["accounts_truncated"] = True
+    return {**compact_result, "evidence_id": ev_id}
 
 
 def handle_list_sandbox_files(ctx: Any, args: ListSandboxFilesInput) -> dict[str, Any]:
@@ -503,7 +514,7 @@ def handle_reproduce_issue(ctx: Any, args: ReproduceIssueInput) -> dict[str, Any
         "passed_count": test_res.passed_count,
         "failed_count": test_res.failed_count,
         "execution_environment": test_res.execution_environment,
-        "output_excerpt": test_res.stdout[-1500:],
+        "output_excerpt": test_res.stdout[-900:],
         "evidence_id": ev_id,
     }
 
@@ -763,8 +774,8 @@ def handle_run_sandbox_tests(ctx: Any, args: RunSandboxTestsInput) -> dict[str, 
         "rollback_performed": rollback_verified is not None,
         "rollback_verified": rollback_verified,
         "remaining_patch_attempts": remaining_attempts,
-        "output_excerpt": test_res.stdout[-2500:],
-        "stderr_excerpt": test_res.stderr[-1000:],
+        "output_excerpt": test_res.stdout[-900:],
+        "stderr_excerpt": test_res.stderr[-500:],
         "evidence_id": ev_id,
     }
 

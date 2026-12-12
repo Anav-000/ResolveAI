@@ -1,0 +1,26 @@
+# Isolated non-root container runner for ResolveAI engineering sandbox tests.
+# Executes sandbox pytest suites with --network=none, --cap-drop=ALL,
+# --security-opt=no-new-privileges, --pids-limit, memory/CPU caps, and zero secrets.
+FROM python:3.13-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    HOME=/tmp \
+    PIP_NO_CACHE_DIR=1
+
+RUN pip install --no-cache-dir \
+    fastapi==0.115.6 \
+    sqlalchemy==2.0.36 \
+    "pydantic>=2.12.5,<3.0" \
+    httpx==0.28.1 \
+    pytest==8.3.4 \
+    tzdata==2025.2
+
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin sandboxuser \
+    && mkdir -p /work/sandbox /tmp/pytest_cache \
+    && chown -R sandboxuser:sandboxuser /work /tmp/pytest_cache
+
+WORKDIR /work/sandbox
+USER 10001:10001
+
+CMD ["python", "-m", "pytest", "-o", "cache_dir=/tmp/pytest_cache"]

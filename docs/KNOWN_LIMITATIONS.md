@@ -1,22 +1,27 @@
-# Known Limitations (Phase 2)
+# Known Limitations (Phase 2 Integration Corrections)
 
-This document accurately reflects current capabilities and boundaries at the end of **Phase 2**:
+This document accurately reflects current capabilities and boundaries after **Phase 2 Integration Corrections**:
 
-1. **Docker Daemon Unavailable in Current Host Environment**:
-   - `WorkspaceManager` supports container-isolated test execution (`docker_isolated` with `--network=none`, `--cap-drop=ALL`, read-only tests mount), **however** the Docker Desktop daemon (`//./pipe/docker_engine`) was not running during Phase 2 execution.
-   - Consequently, test runs executed via the `restricted_ast_validated_subprocess` fallback: Python AST validation blocks unsafe imports (`os`, `subprocess`, `sys`, `socket`, etc.) and `eval`/`exec`/`open`, test files are verified immutable via SHA-256 hash, and the subprocess runs with secrets stripped from the environment. This is explicitly documented as **restricted AST-validated subprocess isolation**, not container-grade OS isolation.
+1. **Docker Isolation Policy & Container Prerequisites**:
+   - Candidate sandbox tests require the running Docker daemon (`29.9.3` verified on host) and the built runner image `resolveai-sandbox-runner:latest` (`sandbox/Dockerfile.runner`).
+   - Host subprocess execution of AI-generated Python is disabled by default (`SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false`), failing safely with `DOCKER_ISOLATION_UNAVAILABLE`. Note: unit tests running inside constrained sandbox shells without Docker socket access must opt into `sandbox_allow_host_subprocess_fallback=True` explicitly in test settings.
+   - AST screening (`validate_python_ast`) provides syntax and import hygiene checks only and is never treated as a substitute for container isolation.
 
-2. **GitHub Remote Pull Request Pending Credentials**:
-   - `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, and `GITHUB_REPO_NAME` are not configured in `backend/.env`.
-   - Therefore, approved fixes create a genuine local review branch (`resolveai/fix-...`), real commit SHA, and real Git diff in an isolated sandbox-only Git repository (`git_review`), with `integration_status = "local_branch_only_github_unconfigured"`. Remote GitHub PR creation remains pending real repository credentials.
+2. **GitHub Remote Pull Request Scope**:
+   - Approved fixes open real pull requests against the dedicated sandbox repository (`Anav-000/ResolveAI-Sandbox`, `main` base branch) — never against the main ResolveAI platform repository and never auto-merged.
+   - Scenario 1 PR verified open (unmerged) at `https://github.com/Anav-000/ResolveAI-Sandbox/pull/1` (`resolveai/fix-rai-0003-f85c842b`, commit `0fa99560559f59917305c6b8976049efd3395ea3`, changing only `sandbox/collection_app/services/dashboard.py`).
 
-3. **Workflow Modules Scheduled for Phases 3–7**:
+3. **Token Overhead Across Multi-Step Gemini Tool Loops**:
+   - Compaction of stale `role="tool"` turns, stripping Pydantic schema `"title"` keys, scoping engineering tools, and tightening tool return previews reduced Scenario 5 total tokens from `151,013` to `90,751` (`-39.9%`).
+   - Because Gemini `generateContent` counts full tool declarations (~10.8 KB / 17 engineering tools) + system instructions + snapshot on every sequential iteration without explicit provider context-caching, investigations taking 15+ turns still consume ~6k prompt tokens per step and pause cleanly at `AGENT_MAX_TOKENS_PER_RUN` (`100000`) for safe resumption.
+
+4. **Workflow Modules Scheduled for Phases 3–7**:
    - Versioned PRDs, stakeholder conflict detection/resolution, and engineering ticket generation (**Phase 3**).
    - Full user authentication, JWT/session RBAC enforcement, follow-up automation, and full knowledge conflict resolution (**Phase 4**).
-   - Behavioural evaluation suite (**Phase 6**) and Docker deployment packaging (**Phase 7**).
+   - Behavioural evaluation suite (**Phase 6**) and full application Docker deployment packaging (**Phase 7**).
 
-4. **Temporary Development Identity**:
+5. **Temporary Development Identity**:
    - `get_trusted_actor()` resolves actor identity and permissions from server configuration (`DEV_USER_EMAIL`, `DEV_USER_ROLE`); client request bodies cannot override roles.
 
-5. **Evaluation-Only Fault Injection Mechanism**:
+6. **Evaluation-Only Fault Injection Mechanism**:
    - `test_evaluation_only_fault_injection_gate` is skipped by default and only triggers when `EngineeringWorkspace.fault_injection_enabled` is explicitly enabled via `POST /api/v1/cases/{id}/workspace/fault-injection` (or `RESOLVEAI_EVAL_FAULT_INJECTION=true`). It is always labeled `[EVALUATION_ONLY_FAULT_INJECTION]` and never presented as a natural AI error.

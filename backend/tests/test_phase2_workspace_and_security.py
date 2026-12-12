@@ -168,6 +168,7 @@ def test_sandbox_api_db_logs_patch_test_and_rollback_integrity(
         environment="test",
         sandbox_workspaces_dir=str(tmp_path / "workspaces"),
         sandbox_use_docker_if_available=False,
+        sandbox_allow_host_subprocess_fallback=True,
     )
     actor, case, conv, run = _setup_case_with_run(db_session)
     registry = ToolRegistry()
@@ -346,6 +347,7 @@ def test_test_timeout_handling(db_session: Session, tmp_path: Path) -> None:
         environment="test",
         sandbox_workspaces_dir=str(tmp_path / "workspaces"),
         sandbox_use_docker_if_available=False,
+        sandbox_allow_host_subprocess_fallback=True,
         sandbox_test_timeout_seconds=3.0,
     )
     _actor, case, _conv, _run = _setup_case_with_run(db_session)
@@ -360,3 +362,22 @@ def test_test_timeout_handling(db_session: Session, tmp_path: Path) -> None:
         )
     assert res.timed_out is True
     assert res.exit_code == 124
+
+
+def test_host_subprocess_fallback_blocked_by_default_when_docker_unavailable(
+    db_session: Session, tmp_path: Path
+) -> None:
+    settings = Settings(
+        environment="test",
+        sandbox_workspaces_dir=str(tmp_path / "workspaces"),
+        sandbox_use_docker_if_available=False,
+    )
+    assert settings.sandbox_allow_host_subprocess_fallback is False
+    _actor, case, _conv, _run = _setup_case_with_run(db_session)
+    ws = get_or_create_workspace(db_session, case=case, settings=settings)
+
+    with pytest.raises(WorkspaceSecurityError) as exc:
+        run_workspace_tests(
+            ws=ws, command_identifier="sandbox_pytest_dashboard", settings=settings
+        )
+    assert exc.value.code == "DOCKER_ISOLATION_UNAVAILABLE"

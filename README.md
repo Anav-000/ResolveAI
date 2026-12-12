@@ -26,7 +26,8 @@ ResolveAI/
 - **Node.js** 20+ and **npm** 10+ (verified on Node v22.17.1, npm 10.9.2)
 - **Git** (verified on 2.55.0)
 - **Gemini API Key** configured in `backend/.env` (`GEMINI_API_KEY`) for live AI execution
-- **Optional**: Running Docker daemon for container-isolated test execution, and `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, `GITHUB_REPO_NAME` in `backend/.env` for remote GitHub PR creation
+- **Docker Desktop** running + runner image built (`docker build -f sandbox/Dockerfile.runner -t resolveai-sandbox-runner:latest sandbox`) for isolated sandbox test execution (`SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false` by default)
+- **GitHub Sandbox Repo Integration**: `GITHUB_TOKEN`, `GITHUB_REPO_OWNER=Anav-000`, `GITHUB_REPO_NAME=ResolveAI-Sandbox`, `GITHUB_BASE_BRANCH=main` in `backend/.env` for remote PR creation
 
 ---
 

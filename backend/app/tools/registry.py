@@ -208,6 +208,19 @@ ENGINEERING_TOOL_STATUSES: frozenset[str] = frozenset(
 )
 
 
+def _strip_schema_titles(node: Any) -> Any:
+    """Remove redundant Pydantic JSON Schema 'title' keys to reduce tool-spec token overhead."""
+    if isinstance(node, dict):
+        return {
+            k: _strip_schema_titles(v)
+            for k, v in node.items()
+            if k != "title"
+        }
+    if isinstance(node, list):
+        return [_strip_schema_titles(item) for item in node]
+    return node
+
+
 class ToolRegistry:
     """Allowlisted, schema-validated tool dispatcher with persistent trace recording."""
 
@@ -240,7 +253,7 @@ class ToolRegistry:
                     ToolSpec(
                         name=tool.name,
                         description=tool.description,
-                        parameters_schema=tool.input_model.model_json_schema(),
+                        parameters_schema=_strip_schema_titles(tool.input_model.model_json_schema()),
                     )
                 )
         return specs
@@ -355,6 +368,7 @@ class ToolRegistry:
                 required_permission="tools:read_context",
                 handler=_handle_get_case_context,
                 mutates_state=False,
+                phase_group="intake",
             )
         )
         self.register(
@@ -424,7 +438,7 @@ class ToolRegistry:
                 required_permission="tools:update_context",
                 handler=_handle_update_case_context,
                 mutates_state=True,
-                phase_group="core",
+                phase_group="intake",
             )
         )
         self.register(

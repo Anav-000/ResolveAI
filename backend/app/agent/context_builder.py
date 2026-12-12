@@ -95,7 +95,7 @@ def build_agent_context(
         db.query(Evidence)
         .filter(Evidence.case_id == case.id)
         .order_by(Evidence.retrieved_at.desc())
-        .limit(8)
+        .limit(6)
         .all()
     )
     evidence_items.reverse()
@@ -141,7 +141,7 @@ def build_agent_context(
         *(
             [
                 f"- [{e.id}] ({e.evidence_type} | {e.verification_status} | {e.source}): "
-                f"<RETRIEVED_DATA>{_truncate(e.content, 600)}</RETRIEVED_DATA>"
+                f"<RETRIEVED_DATA>{_truncate(e.content, 360)}</RETRIEVED_DATA>"
                 for e in evidence_items
             ]
             or ["- None."]

@@ -12,6 +12,7 @@ import subprocess
 import sys
 import time
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy.orm import Session
 
@@ -309,7 +310,8 @@ def read_workspace_file(
 
     lines = target.read_text(encoding="utf-8").splitlines()
     start_idx = max(0, start_line - 1)
-    end_idx = len(lines) if end_line is None else min(len(lines), end_line)
+    default_end = min(len(lines), start_idx + 120)
+    end_idx = default_end if end_line is None else min(len(lines), end_line)
     numbered = "\n".join(
         f"{idx + 1}: {lines[idx]}" for idx in range(start_idx, end_idx)
     )
@@ -319,6 +321,7 @@ def read_workspace_file(
         "total_lines": len(lines),
         "start_line": start_idx + 1,
         "end_line": end_idx,
+        "truncated": end_idx < len(lines),
         "content": numbered,
     }
 
@@ -515,18 +518,40 @@ def _parse_pytest_counts(output: str) -> tuple[int | None, int | None, int | Non
     return _extract("passed"), _extract("failed"), _extract("error"), _extract("skipped")
 
 
+def _docker_client_env() -> dict[str, str]:
+    """Minimal host environment for invoking the Docker CLI without passing app secrets."""
+    env: dict[str, str] = {}
+    for key in ("PATH", "SYSTEMROOT", "USERPROFILE", "HOME", "TMP", "TEMP", "DOCKER_HOST", "DOCKER_CONTEXT"):
+        val = os.environ.get(key)
+        if val:
+            env[key] = val
+    return env
+
+
 def _is_docker_available(settings: Settings) -> bool:
     if not settings.sandbox_use_docker_if_available:
         return False
+    env = _docker_client_env()
     try:
-        proc = subprocess.run(
+        info_proc = subprocess.run(
             ["docker", "info", "--format", "{{.ServerVersion}}"],
+            env=env,
             capture_output=True,
             text=True,
             timeout=3,
             check=False,
         )
-        return proc.returncode == 0
+        if info_proc.returncode != 0:
+            return False
+        img_proc = subprocess.run(
+            ["docker", "image", "inspect", settings.sandbox_docker_image],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        )
+        return img_proc.returncode == 0
     except Exception:
         return False
 
@@ -540,8 +565,10 @@ def run_workspace_tests(
     """
     Execute predefined sandbox pytest targets inside the isolated workspace.
 
-    Uses Docker isolation when Docker daemon is available; otherwise uses a
-    restricted, secret-stripped subprocess on AST-validated source files.
+    Requires Docker container isolation by default (`--network=none`, `--cap-drop=ALL`,
+    non-root user, `--read-only`, resource limits, zero host secrets). Fails safely
+    with `DOCKER_ISOLATION_UNAVAILABLE` unless `sandbox_allow_host_subprocess_fallback`
+    is explicitly enabled.
     """
     if command_identifier not in ALLOWED_TEST_COMMANDS:
         raise WorkspaceSecurityError(
@@ -561,46 +588,67 @@ def run_workspace_tests(
 
     test_targets = ALLOWED_TEST_COMMANDS[command_identifier]
     use_docker = _is_docker_available(settings)
-    env_label = "docker_isolated" if use_docker else "restricted_ast_validated_subprocess"
+    if not use_docker and not settings.sandbox_allow_host_subprocess_fallback:
+        raise WorkspaceSecurityError(
+            "Docker sandbox isolation is unavailable (daemon unreachable or runner image missing) "
+            "and host fallback execution of AI-generated Python is disabled by policy.",
+            code="DOCKER_ISOLATION_UNAVAILABLE",
+        )
+
+    env_label = "docker_isolated" if use_docker else "host_subprocess_fallback_dev_only"
 
     start = time.perf_counter()
     timed_out = False
     stdout = ""
     stderr = ""
     exit_code = 1
+    container_name: str | None = None
 
     if use_docker:
+        container_name = f"resolveai-test-{ws.id[:8]}-{uuid4().hex[:8]}"
+        sandbox_abs = ws_sandbox.resolve()
         cmd = [
             "docker",
             "run",
             "--rm",
+            "--name",
+            container_name,
             "--network=none",
             "--cap-drop=ALL",
+            "--security-opt=no-new-privileges",
+            "--read-only",
+            "--tmpfs",
+            "/tmp:rw,noexec,nosuid,size=64m",
+            "--pids-limit=128",
             "--memory=256m",
             "--cpus=1.0",
+            "--user",
+            "10001:10001",
             "-e",
             "PYTHONPATH=/work",
             "-e",
             "PYTHONDONTWRITEBYTECODE=1",
+            "-e",
+            "HOME=/tmp",
         ]
         if ws.fault_injection_enabled:
             cmd.extend(["-e", "RESOLVEAI_EVAL_FAULT_INJECTION=true"])
         cmd.extend(
             [
                 "-v",
-                f"{ws_sandbox}:/work/sandbox",
-                "-v",
-                f"{ws_sandbox / 'tests'}:/work/sandbox/tests:ro",
+                f"{sandbox_abs}:/work/sandbox:ro",
                 "-w",
                 "/work/sandbox",
                 settings.sandbox_docker_image,
                 "python",
                 "-m",
                 "pytest",
+                "-o",
+                "cache_dir=/tmp/pytest_cache",
                 *test_targets,
             ]
         )
-        clean_env = {"PATH": os.environ.get("PATH", ""), "SYSTEMROOT": os.environ.get("SYSTEMROOT", "")}
+        clean_env = _docker_client_env()
     else:
         cmd = [sys.executable, "-m", "pytest", *test_targets]
         clean_env = {
@@ -631,6 +679,15 @@ def run_workspace_tests(
         exit_code = 124
         stdout = (exc.stdout or "")[-8000:] if isinstance(exc.stdout, str) else ""
         stderr = f"Test execution timed out after {settings.sandbox_test_timeout_seconds}s"
+        if container_name:
+            subprocess.run(
+                ["docker", "rm", "-f", container_name],
+                env=_docker_client_env(),
+                capture_output=True,
+                text=True,
+                timeout=5,
+                check=False,
+            )
 
     duration_ms = round((time.perf_counter() - start) * 1000.0, 2)
     passed, failed, errors, skipped = _parse_pytest_counts(stdout)

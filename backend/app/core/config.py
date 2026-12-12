@@ -48,6 +48,7 @@ class Settings(BaseSettings):
     agent_engineering_max_iterations: int = Field(default=18, ge=4, le=30)
     agent_engineering_max_tool_calls: int = Field(default=26, ge=4, le=40)
     agent_max_duration_seconds: float = Field(default=90.0, ge=5.0, le=300.0)
+    agent_max_tokens_per_run: int = Field(default=100000, ge=5000, le=500000)
     context_max_messages: int = Field(default=12, ge=4, le=100)
     context_max_chars: int = Field(default=16000, ge=2000, le=120000)
 
@@ -64,13 +65,14 @@ class Settings(BaseSettings):
     sandbox_test_timeout_seconds: float = Field(default=20.0, ge=3.0, le=120.0)
     sandbox_max_patch_attempts: int = Field(default=2, ge=1, le=5)
     sandbox_use_docker_if_available: bool = Field(default=True)
-    sandbox_docker_image: str = Field(default="python:3.13-slim")
+    sandbox_allow_host_subprocess_fallback: bool = Field(default=False)
+    sandbox_docker_image: str = Field(default="resolveai-sandbox-runner:latest")
 
     # Phase 2 GitHub Integration (never logged or exposed)
     github_token: str | None = Field(default=None)
     github_repo_owner: str | None = Field(default=None)
     github_repo_name: str | None = Field(default=None)
-    github_base_branch: str = Field(default="master")
+    github_base_branch: str = Field(default="main")
     github_allowed_branch_prefix: str = Field(default="resolveai/fix-")
 
     @field_validator("backend_cors_origins", mode="before")
