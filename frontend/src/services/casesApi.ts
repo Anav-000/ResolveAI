@@ -4,6 +4,8 @@ import type {
   CaseDetailData,
   CaseInteractionData,
   CaseSummary,
+  EngineeringReviewData,
+  EngineeringWorkspaceData,
   KnowledgeRecordItem,
   ProviderStatusData,
 } from "../types/api";
@@ -98,4 +100,40 @@ export async function listKnowledge(query?: string): Promise<KnowledgeRecordItem
   return requestApi<KnowledgeRecordItem[]>(`/api/v1/knowledge${suffix}`, {
     method: "GET",
   });
+}
+
+export async function startEngineeringInvestigation(
+  caseId: string
+): Promise<CaseInteractionData> {
+  return requestApi<CaseInteractionData>(
+    `/api/v1/cases/${caseId}/investigation/start`,
+    { method: "POST" }
+  );
+}
+
+export async function decideEngineeringReview(
+  caseId: string,
+  reviewId: string,
+  payload: { decision: "approved" | "rejected"; notes?: string; create_pr?: boolean }
+): Promise<EngineeringReviewData> {
+  return requestApi<EngineeringReviewData>(
+    `/api/v1/cases/${caseId}/reviews/${reviewId}/decision`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export async function toggleWorkspaceFaultInjection(
+  caseId: string,
+  enabled: boolean
+): Promise<EngineeringWorkspaceData> {
+  return requestApi<EngineeringWorkspaceData>(
+    `/api/v1/cases/${caseId}/workspace/fault-injection`,
+    {
+      method: "POST",
+      body: JSON.stringify({ enabled }),
+    }
+  );
 }

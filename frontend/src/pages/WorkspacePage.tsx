@@ -19,6 +19,7 @@ import {
   retryAgentRun,
   submitFollowupMessage,
 } from "../services/casesApi";
+import { InvestigationPanel } from "../features/engineering/InvestigationPanel";
 import type { CaseDetailData, ProviderErrorNotice } from "../types/api";
 
 interface WorkspacePageProps {
@@ -306,7 +307,8 @@ export function WorkspacePage({
           Loading persisted case state...
         </div>
       ) : (
-        caseData && (
+        detail && caseData && (
+          <>
           <div className="grid gap-6 lg:grid-cols-12">
             {/* Left Column: Conversation & Follow-ups */}
             <div className="space-y-4 lg:col-span-7">
@@ -598,6 +600,14 @@ export function WorkspacePage({
               </section>
             </div>
           </div>
+
+          <InvestigationPanel
+            detail={detail}
+            busy={submitting || loadingCase}
+            onRefresh={() => refreshCase(caseData.id)}
+            onError={(code, message) => setErrorNotice({ code, message })}
+          />
+          </>
         )
       )}
     </div>

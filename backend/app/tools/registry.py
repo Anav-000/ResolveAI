@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field, ValidationError, field_validator
 from sqlalchemy.orm import Session
 
 from app.agent.provider import ToolSpec
+from app.core.config import Settings
 from app.core.identity import ActorContext
 from app.models import (
     Case,
@@ -30,6 +31,34 @@ from app.models.enums import (
     VerificationStatus,
 )
 from app.services.workflow import target_ready_status_for_classification, validate_transition
+from app.tools.engineering_tools import (
+    ApplySandboxPatchInput,
+    EscalateInvestigationInput,
+    InspectApplicationLogsInput,
+    InspectSandboxApiInput,
+    ListSandboxFilesInput,
+    ProposePatchInput,
+    QuerySandboxRecordsInput,
+    ReadSandboxSourceInput,
+    RecordRootCauseInput,
+    ReproduceIssueInput,
+    RequestEngineeringReviewInput,
+    RollbackPatchInput,
+    RunSandboxTestsInput,
+    handle_apply_sandbox_patch,
+    handle_escalate_investigation,
+    handle_inspect_application_logs,
+    handle_inspect_sandbox_api,
+    handle_list_sandbox_files,
+    handle_propose_patch,
+    handle_query_sandbox_records,
+    handle_read_sandbox_source,
+    handle_record_root_cause,
+    handle_reproduce_issue,
+    handle_request_engineering_review,
+    handle_rollback_patch,
+    handle_run_sandbox_tests,
+)
 
 SENSITIVE_KEY_PATTERN = re.compile(r"(api_key|token|secret|password|authorization|credential)", re.I)
 
@@ -152,6 +181,7 @@ class ToolRuntimeContext:
     conversation_id: str
     agent_run_id: str
     actor: ActorContext
+    settings: Settings | None = None
 
 
 @dataclass
@@ -162,6 +192,20 @@ class RegisteredTool:
     required_permission: str
     handler: Callable[[ToolRuntimeContext, Any], dict[str, Any]]
     mutates_state: bool = False
+    phase_group: str = "core"
+
+
+ENGINEERING_TOOL_STATUSES: frozenset[str] = frozenset(
+    {
+        CaseStatus.READY_FOR_INVESTIGATION.value,
+        CaseStatus.INVESTIGATING.value,
+        CaseStatus.REPRODUCED.value,
+        CaseStatus.PATCH_PROPOSED.value,
+        CaseStatus.TESTING.value,
+        CaseStatus.TEST_FAILED.value,
+        CaseStatus.RETRYING.value,
+    }
+)
 
 
 class ToolRegistry:
@@ -170,15 +214,28 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, RegisteredTool] = {}
         self._register_phase1_tools()
+        self._register_phase2_tools()
 
     def register(self, tool: RegisteredTool) -> None:
         self._tools[tool.name] = tool
 
-    def list_specs(self, actor: ActorContext) -> list[ToolSpec]:
-        """Expose only tools permitted for the current trusted actor."""
+    def list_specs(
+        self, actor: ActorContext, *, case_status: str | None = None
+    ) -> list[ToolSpec]:
+        """Expose only tools permitted for the actor and relevant to the current case phase."""
+        if case_status is None:
+            allowed_groups = {"core", "intake", "engineering"}
+        elif case_status in ENGINEERING_TOOL_STATUSES:
+            allowed_groups = {"core", "engineering"}
+        else:
+            allowed_groups = {"core", "intake"}
+
         specs: list[ToolSpec] = []
         for tool in self._tools.values():
-            if tool.required_permission in actor.permissions:
+            if (
+                tool.required_permission in actor.permissions
+                and tool.phase_group in allowed_groups
+            ):
                 specs.append(
                     ToolSpec(
                         name=tool.name,
@@ -324,6 +381,7 @@ class ToolRegistry:
                 required_permission="tools:search_cases",
                 handler=_handle_search_similar_cases,
                 mutates_state=False,
+                phase_group="intake",
             )
         )
         self.register(
@@ -337,6 +395,7 @@ class ToolRegistry:
                 required_permission="tools:record_evidence",
                 handler=_handle_record_evidence,
                 mutates_state=True,
+                phase_group="core",
             )
         )
         self.register(
@@ -351,6 +410,7 @@ class ToolRegistry:
                 required_permission="tools:update_classification",
                 handler=_handle_update_classification,
                 mutates_state=True,
+                phase_group="core",
             )
         )
         self.register(
@@ -364,6 +424,7 @@ class ToolRegistry:
                 required_permission="tools:update_context",
                 handler=_handle_update_case_context,
                 mutates_state=True,
+                phase_group="core",
             )
         )
         self.register(
@@ -377,19 +438,21 @@ class ToolRegistry:
                 required_permission="tools:request_clarification",
                 handler=_handle_request_clarification,
                 mutates_state=True,
+                phase_group="intake",
             )
         )
         self.register(
             RegisteredTool(
                 name="mark_context_sufficient",
                 description=(
-                    "Mark context gathering complete and transition the case to its Phase 1 ready state "
+                    "Mark context gathering complete and transition the case to its ready state "
                     "(READY_FOR_INVESTIGATION, READY_FOR_PRODUCT_PLANNING, or AWAITING_HUMAN_REVIEW)."
                 ),
                 input_model=MarkContextSufficientInput,
                 required_permission="tools:mark_context_sufficient",
                 handler=_handle_mark_context_sufficient,
                 mutates_state=True,
+                phase_group="intake",
             )
         )
         self.register(
@@ -403,6 +466,164 @@ class ToolRegistry:
                 required_permission="tools:request_human_review",
                 handler=_handle_request_human_review,
                 mutates_state=True,
+                phase_group="core",
+            )
+        )
+
+    def _register_phase2_tools(self) -> None:
+        self.register(
+            RegisteredTool(
+                name="inspect_sandbox_api",
+                description="Invoke an allowlisted endpoint on the case's isolated collection sandbox API.",
+                input_model=InspectSandboxApiInput,
+                required_permission="tools:sandbox_inspect",
+                handler=handle_inspect_sandbox_api,
+                mutates_state=False,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="inspect_application_logs",
+                description="Read filtered structured application logs from the isolated sandbox.",
+                input_model=InspectApplicationLogsInput,
+                required_permission="tools:sandbox_inspect",
+                handler=handle_inspect_application_logs,
+                mutates_state=False,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="query_sandbox_records",
+                description="Execute predefined read-only queries against the isolated sandbox database.",
+                input_model=QuerySandboxRecordsInput,
+                required_permission="tools:sandbox_inspect",
+                handler=handle_query_sandbox_records,
+                mutates_state=False,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="list_sandbox_files",
+                description="List allowlisted source and test files in the isolated workspace with modifiability flags.",
+                input_model=ListSandboxFilesInput,
+                required_permission="tools:sandbox_read",
+                handler=handle_list_sandbox_files,
+                mutates_state=False,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="read_sandbox_source",
+                description="Read line-numbered source or test code from an allowlisted file in the isolated workspace.",
+                input_model=ReadSandboxSourceInput,
+                required_permission="tools:sandbox_read",
+                handler=handle_read_sandbox_source,
+                mutates_state=False,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="reproduce_issue",
+                description="Reproduce a reported issue in the isolated workspace and persist tool-verified evidence.",
+                input_model=ReproduceIssueInput,
+                required_permission="tools:sandbox_inspect",
+                handler=handle_reproduce_issue,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="record_root_cause",
+                description="Record expected vs. actual behavior and evidence-backed root cause hypothesis.",
+                input_model=RecordRootCauseInput,
+                required_permission="tools:sandbox_inspect",
+                handler=handle_record_root_cause,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="propose_patch",
+                description=(
+                    "Validate a candidate fix (exact target/replacement edits) against allowlists, size limits, "
+                    "AST safety, and duplicate-patch checks before applying."
+                ),
+                input_model=ProposePatchInput,
+                required_permission="tools:sandbox_patch",
+                handler=handle_propose_patch,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="apply_sandbox_patch",
+                description="Snapshot pre-patch files and apply a validated patch strictly inside the isolated workspace.",
+                input_model=ApplySandboxPatchInput,
+                required_permission="tools:sandbox_patch",
+                handler=handle_apply_sandbox_patch,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="run_sandbox_tests",
+                description=(
+                    "Run predefined pytest verification in the isolated workspace. Automatically rolls back "
+                    "and verifies workspace hashes if a candidate patch fails tests."
+                ),
+                input_model=RunSandboxTestsInput,
+                required_permission="tools:sandbox_test",
+                handler=handle_run_sandbox_tests,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="rollback_patch",
+                description="Explicitly revert an applied patch in the isolated workspace and verify hash restoration.",
+                input_model=RollbackPatchInput,
+                required_permission="tools:sandbox_patch",
+                handler=handle_rollback_patch,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="request_engineering_review",
+                description=(
+                    "Create a persistent human review request with isolated Git fix branch and commit SHA "
+                    "after regression tests pass."
+                ),
+                input_model=RequestEngineeringReviewInput,
+                required_permission="tools:engineering_review",
+                handler=handle_request_engineering_review,
+                mutates_state=True,
+                phase_group="engineering",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="escalate_investigation",
+                description=(
+                    "Escalate an unresolved investigation with complete reproduction steps, evidence, "
+                    "failed patch/test output, and recommended actions."
+                ),
+                input_model=EscalateInvestigationInput,
+                required_permission="tools:escalate",
+                handler=handle_escalate_investigation,
+                mutates_state=True,
+                phase_group="engineering",
             )
         )
 

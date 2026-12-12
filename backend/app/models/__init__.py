@@ -10,6 +10,14 @@ from app.models.cases import (
     Message,
     ToolExecutionRecord,
 )
+from app.models.engineering import (
+    EngineeringInvestigation,
+    EngineeringReview,
+    EngineeringWorkspace,
+    EscalationRecord,
+    PatchAttempt,
+    TestExecution,
+)
 from app.models.foundation import AuditEvent, Role, User
 from app.models.knowledge import KnowledgeRecord
 
@@ -26,4 +34,10 @@ __all__ = [
     "AgentRun",
     "ToolExecutionRecord",
     "KnowledgeRecord",
+    "EngineeringWorkspace",
+    "EngineeringInvestigation",
+    "PatchAttempt",
+    "TestExecution",
+    "EngineeringReview",
+    "EscalationRecord",
 ]

@@ -3,88 +3,72 @@
 from app.core.exceptions import AppError
 from app.models.enums import CaseClassification, CaseStatus
 
+ENGINEERING_STATES: frozenset[CaseStatus] = frozenset(
+    {
+        CaseStatus.READY_FOR_INVESTIGATION,
+        CaseStatus.INVESTIGATING,
+        CaseStatus.REPRODUCED,
+        CaseStatus.PATCH_PROPOSED,
+        CaseStatus.TESTING,
+        CaseStatus.TEST_FAILED,
+        CaseStatus.RETRYING,
+        CaseStatus.AWAITING_ENGINEERING_REVIEW,
+        CaseStatus.PR_CREATED,
+        CaseStatus.ESCALATED,
+    }
+)
+
+ACTIVE_TRIAGE_AND_ENG_TARGETS: frozenset[CaseStatus] = frozenset(
+    {
+        CaseStatus.GATHERING_CONTEXT,
+        CaseStatus.CLASSIFIED,
+        CaseStatus.AWAITING_USER,
+        CaseStatus.AWAITING_HUMAN_REVIEW,
+        CaseStatus.READY_FOR_INVESTIGATION,
+        CaseStatus.READY_FOR_PRODUCT_PLANNING,
+        CaseStatus.INVESTIGATING,
+        CaseStatus.REPRODUCED,
+        CaseStatus.PATCH_PROPOSED,
+        CaseStatus.TESTING,
+        CaseStatus.TEST_FAILED,
+        CaseStatus.RETRYING,
+        CaseStatus.AWAITING_ENGINEERING_REVIEW,
+        CaseStatus.PR_CREATED,
+        CaseStatus.BLOCKED,
+        CaseStatus.ESCALATED,
+    }
+)
+
 ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
-    CaseStatus.SUBMITTED: frozenset(
+    CaseStatus.SUBMITTED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.GATHERING_CONTEXT: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.AWAITING_USER: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.CLASSIFIED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.AWAITING_HUMAN_REVIEW: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.READY_FOR_INVESTIGATION: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.READY_FOR_PRODUCT_PLANNING: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.INVESTIGATING: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.REPRODUCED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.PATCH_PROPOSED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.TESTING: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.TEST_FAILED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.RETRYING: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.AWAITING_ENGINEERING_REVIEW: frozenset(
         {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
+            CaseStatus.AWAITING_ENGINEERING_REVIEW,
+            CaseStatus.PR_CREATED,
+            CaseStatus.INVESTIGATING,
             CaseStatus.ESCALATED,
+            CaseStatus.RESOLVED,
+            CaseStatus.REOPENED,
         }
     ),
-    CaseStatus.GATHERING_CONTEXT: frozenset(
+    CaseStatus.PR_CREATED: frozenset(
         {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
-            CaseStatus.ESCALATED,
-        }
-    ),
-    CaseStatus.AWAITING_USER: frozenset(
-        {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
-            CaseStatus.ESCALATED,
-        }
-    ),
-    CaseStatus.CLASSIFIED: frozenset(
-        {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
-            CaseStatus.ESCALATED,
-        }
-    ),
-    CaseStatus.AWAITING_HUMAN_REVIEW: frozenset(
-        {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
-            CaseStatus.ESCALATED,
-        }
-    ),
-    CaseStatus.READY_FOR_INVESTIGATION: frozenset(
-        {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
-            CaseStatus.ESCALATED,
-        }
-    ),
-    CaseStatus.READY_FOR_PRODUCT_PLANNING: frozenset(
-        {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.CLASSIFIED,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.READY_FOR_INVESTIGATION,
-            CaseStatus.READY_FOR_PRODUCT_PLANNING,
-            CaseStatus.BLOCKED,
+            CaseStatus.PR_CREATED,
+            CaseStatus.AWAITING_ENGINEERING_REVIEW,
+            CaseStatus.RESOLVED,
+            CaseStatus.REOPENED,
             CaseStatus.ESCALATED,
         }
     ),
@@ -93,30 +77,28 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
             CaseStatus.GATHERING_CONTEXT,
             CaseStatus.AWAITING_USER,
             CaseStatus.AWAITING_HUMAN_REVIEW,
+            CaseStatus.INVESTIGATING,
             CaseStatus.ESCALATED,
             CaseStatus.REOPENED,
         }
     ),
     CaseStatus.ESCALATED: frozenset(
         {
+            CaseStatus.ESCALATED,
             CaseStatus.AWAITING_HUMAN_REVIEW,
             CaseStatus.GATHERING_CONTEXT,
+            CaseStatus.INVESTIGATING,
             CaseStatus.REOPENED,
         }
     ),
     CaseStatus.RESOLVED: frozenset({CaseStatus.REOPENED}),
-    CaseStatus.REOPENED: frozenset(
-        {
-            CaseStatus.GATHERING_CONTEXT,
-            CaseStatus.AWAITING_USER,
-            CaseStatus.AWAITING_HUMAN_REVIEW,
-            CaseStatus.CLASSIFIED,
-        }
-    ),
+    CaseStatus.REOPENED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
 }
 
-# Statuses the autonomous agent is strictly forbidden from setting directly in Phase 1.
-LLM_FORBIDDEN_STATUSES: frozenset[CaseStatus] = frozenset({CaseStatus.RESOLVED})
+# Statuses the autonomous agent is strictly forbidden from setting directly.
+LLM_FORBIDDEN_STATUSES: frozenset[CaseStatus] = frozenset(
+    {CaseStatus.RESOLVED, CaseStatus.PR_CREATED}
+)
 
 
 class InvalidStateTransitionError(AppError):
@@ -151,7 +133,7 @@ def validate_transition(
         raise InvalidStateTransitionError(
             current.value,
             target.value,
-            "Autonomous agent cannot directly mark a case as RESOLVED",
+            f"Autonomous agent cannot directly mark a case as {target.value.upper()}",
         )
 
     allowed = ALLOWED_TRANSITIONS.get(current, frozenset())
@@ -162,14 +144,12 @@ def validate_transition(
 
 
 def target_ready_status_for_classification(classification: str) -> CaseStatus:
-    """Map a confirmed classification to its Phase 1 downstream ready state."""
+    """Map a confirmed classification to its downstream ready state."""
     cls = CaseClassification(classification)
     if cls == CaseClassification.BUG:
         return CaseStatus.READY_FOR_INVESTIGATION
     if cls in (CaseClassification.NEW_FEATURE, CaseClassification.ENHANCEMENT):
         return CaseStatus.READY_FOR_PRODUCT_PLANNING
-    if cls == CaseClassification.CONFIGURATION_OPERATIONAL:
-        return CaseStatus.AWAITING_HUMAN_REVIEW
-    if cls == CaseClassification.DUPLICATE:
+    if cls in (CaseClassification.CONFIGURATION_OPERATIONAL, CaseClassification.DUPLICATE):
         return CaseStatus.AWAITING_HUMAN_REVIEW
     return CaseStatus.GATHERING_CONTEXT

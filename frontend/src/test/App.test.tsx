@@ -79,11 +79,11 @@ describe("ResolveAI Phase 1 Frontend", () => {
     });
 
     const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
-    fireEvent.click(within(nav).getByRole("button", { name: /Engineering Sandbox/i }));
+    fireEvent.click(within(nav).getByRole("button", { name: /PRDs & Approvals/i }));
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Not Yet Implemented — Scheduled for Phase 2/i)
+        screen.getByText(/Not Yet Implemented — Scheduled for Phase 3/i)
       ).toBeInTheDocument();
     });
   });
@@ -459,6 +459,245 @@ describe("ResolveAI Phase 1 Frontend", () => {
     await waitFor(() => {
       expect(screen.getByRole("alert")).toHaveTextContent("PROVIDER_NOT_CONFIGURED");
       expect(screen.getByRole("button", { name: /Retry Agent Run/i })).toBeInTheDocument();
+    });
+  });
+
+  it("renders engineering patches, failed tests, rollback, escalation, and sandbox page", async () => {
+    const escalatedCase = {
+      id: "case-eng",
+      reference_code: "RAI-0009",
+      title: "Report reconciliation failure",
+      original_request: "Reports show wrong net total",
+      requester_identity: "pm-lead@resolveai.local",
+      current_classification: "bug",
+      classification_subtype: null,
+      classification_provisional: false,
+      status: "escalated",
+      priority: "high",
+      priority_justification: "Finance reconciliation",
+      context_summary: "Report test failure escalation",
+      established_facts: ["Net total ignores refunds"],
+      missing_info: [],
+      assumptions_challenged: [],
+      human_review_reason: null,
+      duplicate_of_case_id: null,
+      version: 4,
+      active_run_id: null,
+      created_at: "2026-12-12T00:00:00Z",
+      updated_at: "2026-12-12T00:00:00Z",
+    };
+
+    const escalatedDetail = {
+      case: escalatedCase,
+      active_conversation: {
+        id: "conv-eng",
+        case_id: "case-eng",
+        title: "Intake",
+        channel: "web",
+        created_by_identity: "pm-lead@resolveai.local",
+        is_active: true,
+        created_at: "2026-12-12T00:00:00Z",
+        updated_at: "2026-12-12T00:00:00Z",
+        messages: [
+          {
+            id: "me1",
+            conversation_id: "conv-eng",
+            case_id: "case-eng",
+            sequence_number: 1,
+            role: "user",
+            author_identity: "pm-lead@resolveai.local",
+            content: "Reports show wrong net total",
+            metadata: null,
+            created_at: "2026-12-12T00:00:00Z",
+          },
+        ],
+      },
+      classification_history: [],
+      evidence: [],
+      agent_runs: [],
+      engineering_workspace: {
+        id: "ws-1",
+        case_id: "case-eng",
+        workspace_path: "/tmp/ws-1",
+        baseline_hash: "aaaa1111bbbb2222",
+        current_hash: "aaaa1111bbbb2222",
+        status: "active",
+        git_branch: null,
+        fault_injection_enabled: true,
+        created_at: "2026-12-12T00:00:00Z",
+        updated_at: "2026-12-12T00:00:00Z",
+      },
+      engineering_investigation: {
+        id: "inv-1",
+        case_id: "case-eng",
+        workspace_id: "ws-1",
+        expected_behaviour: "Net total subtracts refunds",
+        actual_behaviour: "Returned 1360000.00",
+        reproduction_status: "reproduced",
+        investigation_summary: "Two patch attempts failed fault-injection gate",
+        root_cause_hypothesis: "reports.py includes pending and skips refund subtraction",
+        supporting_evidence_ids: [],
+        status: "escalated",
+        patch_attempts_count: 1,
+        created_at: "2026-12-12T00:00:00Z",
+        updated_at: "2026-12-12T00:00:00Z",
+        patch_attempts: [
+          {
+            id: "p-1",
+            investigation_id: "inv-1",
+            case_id: "case-eng",
+            attempt_number: 1,
+            baseline_hash: "aaaa1111bbbb2222",
+            proposed_diff: "- old\n+ new",
+            patch_signature: "sig-1",
+            rationale: "Exclude pending payments",
+            expected_impact: "Fixes gross settled",
+            supporting_evidence_ids: [],
+            affected_files: ["collection_app/services/reports.py"],
+            validation_status: "validated",
+            validation_error: null,
+            application_status: "reverted",
+            rollback_status: "rolled_back",
+            pre_patch_hash: "aaaa1111bbbb2222",
+            post_rollback_hash: "aaaa1111bbbb2222",
+            created_at: "2026-12-12T00:00:00Z",
+            updated_at: "2026-12-12T00:00:00Z",
+          },
+        ],
+        test_executions: [
+          {
+            id: "te-1",
+            investigation_id: "inv-1",
+            case_id: "case-eng",
+            patch_attempt_id: "p-1",
+            target_type: "candidate_patch",
+            command_identifier: "sandbox_pytest_reports",
+            exit_code: 1,
+            stdout: "FAILED test_evaluation_only_fault_injection_gate",
+            stderr: "",
+            passed_count: 4,
+            failed_count: 1,
+            error_count: 0,
+            skipped_count: 0,
+            duration_ms: 412.5,
+            timed_out: false,
+            execution_environment: "restricted_ast_validated_subprocess",
+            fault_injection_active: true,
+            created_at: "2026-12-12T00:00:00Z",
+          },
+        ],
+        reviews: [],
+        escalations: [
+          {
+            id: "esc-1",
+            case_id: "case-eng",
+            investigation_id: "inv-1",
+            reason: "Exhausted bounded retry budget due to fault injection failure",
+            business_impact: "Finance export blocked",
+            reproduction_steps: "Run sandbox_pytest_reports",
+            evidence_ids: [],
+            attempted_patch_ids: ["p-1"],
+            test_failure_summary: "FAILED test_evaluation_only_fault_injection_gate",
+            remaining_uncertainties: "Fault injection gate active",
+            recommended_actions: "Inspect reports.py and disable eval gate",
+            status: "open",
+            created_at: "2026-12-12T00:00:00Z",
+            updated_at: "2026-12-12T00:00:00Z",
+          },
+        ],
+      },
+    };
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "test",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      if (url.includes("/api/v1/provider/status")) {
+        return jsonResponse({
+          provider: "gemini",
+          model: "gemini-3.5-flash-lite",
+          configured: true,
+          available: true,
+          checked_live: false,
+          supports_tool_calling: true,
+          latency_ms: null,
+          error_code: null,
+          message: "Configured",
+        });
+      }
+      if (url.endsWith("/api/v1/cases")) {
+        return jsonResponse([escalatedCase]);
+      }
+      if (url.endsWith("/api/v1/cases/case-eng")) {
+        return jsonResponse(escalatedDetail);
+      }
+      if (url.endsWith("/api/v1/sandbox/health")) {
+        return jsonResponse({
+          status: "healthy",
+          sandbox_db: "sandbox.db",
+          timezone: "Asia/Kolkata",
+          calling_window: "08:00-19:00",
+          fault_injection_enabled: false,
+          is_sample_sandbox: true,
+        });
+      }
+      if (url.includes("/api/v1/sandbox/dashboard/summary")) {
+        return jsonResponse({
+          reporting_date: "2026-12-11",
+          timezone: "Asia/Kolkata",
+          currency: "INR",
+          daily_collected_paise: 145000000,
+          daily_collected_inr: "1450000.00",
+          successful_payment_count: 8,
+          pending_payment_inr: "150000.00",
+          pending_payment_count: 2,
+          reversed_payment_inr: "240000.00",
+          reversed_payment_count: 3,
+          refunded_payment_inr: "35000.00",
+          total_delinquent_principal_inr: "3100000.00",
+          reversed_payments: [],
+        });
+      }
+      if (url.includes("/api/v1/sandbox/payments")) {
+        return jsonResponse({ count: 0, items: [] });
+      }
+      if (url.includes("/api/v1/sandbox/logs")) {
+        return jsonResponse({ count: 0, entries: [] });
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+
+    // Open Cases -> Open escalated case -> verify patch, rollback, test failure, escalation
+    fireEvent.click(within(nav).getByRole("button", { name: /^Cases/i }));
+    await waitFor(() => {
+      expect(screen.getByText("RAI-0009")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Open in Workspace/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/rolled_back/i)).toBeInTheDocument();
+      expect(screen.getByText(/Exhausted bounded retry budget/i)).toBeInTheDocument();
+      expect(screen.getAllByText(/sandbox_pytest_reports/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Open Engineering Sandbox page
+    fireEvent.click(within(nav).getByRole("button", { name: /Engineering Sandbox/i }));
+    await waitFor(() => {
+      expect(screen.getByText("INR 1450000.00")).toBeInTheDocument();
+      expect(screen.getByText("INR 240000.00")).toBeInTheDocument();
     });
   });
 });

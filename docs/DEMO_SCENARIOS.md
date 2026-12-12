@@ -2,7 +2,9 @@
 
 All five scenarios act as end-to-end acceptance tests for ResolveAI's general-purpose reasoning and tool-use architecture. No keyword-based scenario routing or hardcoded AI responses are permitted.
 
-> **Phase 1 Status Note**: Phase 1 implements and verifies the **conversational intake, dynamic clarification, knowledge retrieval, evidence persistence, and classification/reclassification** foundations for Scenarios 1–3 (verified live with `gemini-3.5-flash-lite` on `RAI-0003`, `RAI-0004`, `RAI-0005`). Sandbox code execution/patching (Phase 2), PRD/conflict management (Phase 3), and full end-to-end scenario sign-off (Phase 6) are NOT claimed complete yet.
+> **Phase 2 Status Note**:
+> - **Scenario 1** (Dashboard bug -> investigation -> patch -> real pytest -> Git branch -> human approval), **Scenario 3** (seeded incorrect BUG -> policy/calling evidence -> `configuration_operational` reclassification), and **Scenario 5** (controlled fault injection -> failed pytest -> automatic rollback -> bounded retry -> escalation) are now implemented and verified live with `gemini-3.5-flash-lite` (remote GitHub PR creation remains pending repository credentials).
+> - **Scenario 2** (full PRD/tickets) and **Scenario 4** (stakeholder requirement conflicts) are scheduled for **Phase 3**, and full behavioural dataset evaluation for **Phase 6**.
 
 ---
 

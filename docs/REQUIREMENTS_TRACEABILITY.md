@@ -15,12 +15,12 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | **FA-B1** | Classification | Support `bug`, `new_feature`, `enhancement`, `config_operational`, `duplicate` | Phase 1 (**Done**) | `CaseClassification` enum validation + tool boundary checks |
 | **FA-B2** | Classification | Preserve explanations, supporting evidence, and full revision history | Phase 1 (**Done**) | Append-only `classification_history` + `evidence` provenance checks |
 | **FA-B3** | Classification | Reclassify when new evidence contradicts initial hypothesis | Phase 1 (**Done**) | `test_case_lifecycle...` (`bug` -> `configuration_operational`) + live `RAI-0005` |
-| **FA-C1** | Bug Resolution | Understand expected vs. actual behavior and gather context | Phase 2 | Investigation workflow tests against sandbox |
-| **FA-C2** | Bug Resolution | Reproduce issues and inspect logs, APIs, DB records, and sandbox source code via authorized tools | Phase 2 | Tool execution audit logs showing real sandbox queries and pytest reproduction |
-| **FA-C3** | Bug Resolution | Identify root cause and propose/implement permitted sandbox fixes | Phase 2 | Path-confined patch tests verifying diff applied only in `sandbox/` |
-| **FA-C4** | Bug Resolution | Run real tests and never fabricate test results | Phase 2 | `ToolExecutionRecord` capturing real subprocess pytest exit code and stdout |
-| **FA-C5** | Bug Resolution | Create real GitHub PRs via configured integration (approval-gated) | Phase 2 | GitHub integration test (real PR when credentials provided, explicit approval check) |
-| **FA-C6** | Bug Resolution | Escalate unresolved issues with complete evidence; never modify production | Phase 2 | Scenario 5 test verifying recovery loop, reassessment, and structured escalation |
+| **FA-C1** | Bug Resolution | Understand expected vs. actual behavior and gather context | Phase 2 (**Done**) | `RAI-0003` live investigation + `EngineeringInvestigation` records |
+| **FA-C2** | Bug Resolution | Reproduce issues and inspect logs, APIs, DB records, and sandbox source code via authorized tools | Phase 2 (**Done**) | `inspect_sandbox_api`, `query_sandbox_records`, `inspect_application_logs`, `reproduce_issue` |
+| **FA-C3** | Bug Resolution | Identify root cause and propose/implement permitted sandbox fixes | Phase 2 (**Done**) | Path-confined AST-validated `propose_patch` & `apply_sandbox_patch` (`RAI-0003` fixed `dashboard.py`) |
+| **FA-C4** | Bug Resolution | Run real tests and never fabricate test results | Phase 2 (**Done**) | `TestExecution` captures real pytest exit codes, counts, stdout, and env |
+| **FA-C5** | Bug Resolution | Create real GitHub PRs via configured integration (approval-gated) | Phase 2 (**Done — local branch verified; remote PR pending credentials**) | Approval & passing-test gate tests + local Git branch/commit SHA (`resolveai/fix-rai-0003-f85c842b`) |
+| **FA-C6** | Bug Resolution | Escalate unresolved issues with complete evidence; never modify production | Phase 2 (**Done**) | Scenario 5 (`RAI-0005`) rollback + retry + escalation verified live & in unit tests |
 | **FA-D1** | Product Requirements | Identify business problem, affected users, alternatives, impact, dependencies | Phase 3 | PRD generation schema & service tests |
 | **FA-D2** | Product Requirements | Challenge proposed solutions; detect edge cases, open questions, and stakeholder conflicts | Phase 3 | Scenario 4 test verifying explicit conflict detection and surfacing |
 | **FA-D3** | Product Requirements | Generate implementation-ready, versioned PRDs with acceptance criteria & success metrics | Phase 3 | `prds` and `prd_versions` versioning tests |
@@ -40,8 +40,8 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | **TE-02** | React, TypeScript, Vite, Tailwind CSS, ESLint, Vitest | Phase 0 & 5 | Verified `npm run lint`, `typecheck`, `test`, `build`, and live UI health view |
 | **TE-03** | Gemini API via configurable provider abstraction; safe failure when unavailable | Phase 1 (**Done**) | `GeminiProvider` (`gemini-3.5-flash-lite`) live + timeout/rate-limit/invalid-response tests |
 | **TE-04** | Custom lightweight tool-calling agent with bounded loops, latency, and token tracking | Phase 1 (**Done**) | Iteration/duplicate-call guard tests + live `AgentRun` latency/token persistence |
-| **TE-05** | Typed, validated tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | Phase 2 | Negative security tests attempting path traversal (`../`) and blocked commands |
-| **TE-06** | RBAC and human approval gates for sensitive actions | Phase 3–4 | Authorization tests rejecting unapproved PR creation or unauthorized role actions |
+| **TE-05** | Typed, validated tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | Phase 2 (**Done**) | Traversal, absolute path, symlink, AST import, and immutable test negative tests |
+| **TE-06** | RBAC and human approval gates for sensitive actions | Phase 2–4 (**Eng gate Done**) | PR blocked without approval & passing tests (`403 APPROVAL_REQUIRED` / `409 TESTS_NOT_PASSED`) |
 | **TE-07** | Structured logging, audit trails, and real vs. mock execution distinction | Phase 0 & 1+ | JSON log request-ID verification (`Phase 0`); `is_mock` & `audit_events` checks (`Phase 1+`) |
 | **TE-08** | No secrets committed to Git; `.gitignore` and `.dockerignore` hygiene | Phase 0 | `git status` and tracked-file inspection excluding `.env`, `.venv`, `node_modules`, `*.db` |
 | **TE-09** | Dockerized reproducible deployment | Phase 7 | Clean `docker compose up --build` and health probe verification |

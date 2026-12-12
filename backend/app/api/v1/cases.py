@@ -10,7 +10,21 @@ from app.core.database import get_db
 from app.core.exceptions import AppError, NotFoundError
 from app.core.identity import ActorContext, get_trusted_actor
 from app.core.logging import request_id_ctx
-from app.models import AgentRun, ClassificationHistory, Conversation, Evidence, ToolExecutionRecord
+import json
+
+from app.models import (
+    AgentRun,
+    AuditEvent,
+    ClassificationHistory,
+    Conversation,
+    EngineeringInvestigation,
+    EngineeringReview,
+    Evidence,
+    PatchAttempt,
+    TestExecution,
+    ToolExecutionRecord,
+)
+from app.models.enums import CaseStatus
 from app.schemas.cases import (
     AgentRunDTO,
     CaseDetailDTO,
@@ -26,6 +40,13 @@ from app.schemas.cases import (
     ToolExecutionDTO,
 )
 from app.schemas.common import ApiResponse, success_response
+from app.schemas.engineering import (
+    EngineeringInvestigationDTO,
+    EngineeringReviewDTO,
+    EngineeringWorkspaceDTO,
+    FaultInjectionToggleRequest,
+    ReviewDecisionRequest,
+)
 from app.services.case_service import (
     append_user_message,
     build_case_detail,
@@ -38,9 +59,15 @@ from app.services.case_service import (
     to_classification_dto,
     to_conversation_dto,
     to_evidence_dto,
+    to_investigation_dto,
     to_message_dto,
+    to_review_dto,
     to_tool_execution_dto,
+    to_workspace_dto,
 )
+from app.services.git_integration import create_github_pr_if_configured
+from app.services.workflow import validate_transition
+from app.services.workspace_manager import get_or_create_workspace, rollback_snapshot
 from app.tools.registry import ToolRegistry
 
 router = APIRouter(prefix="/cases", tags=["Cases & Agent"])
@@ -407,3 +434,216 @@ def get_case_tool_executions(
         .all()
     )
     return success_response([to_tool_execution_dto(t) for t in traces])
+
+
+@router.get(
+    "/{case_id}/investigation",
+    response_model=ApiResponse[EngineeringInvestigationDTO | None],
+    summary="Retrieve engineering investigation, patches, tests, reviews, and escalations",
+)
+def get_case_investigation(
+    case_id: str,
+    db: Session = Depends(get_db),
+    actor: ActorContext = Depends(get_current_actor),
+) -> ApiResponse[EngineeringInvestigationDTO | None]:
+    _require_permission(actor, "cases:read")
+    get_case_or_404(db, case_id)
+    inv = (
+        db.query(EngineeringInvestigation)
+        .filter(EngineeringInvestigation.case_id == case_id)
+        .order_by(EngineeringInvestigation.created_at.desc())
+        .first()
+    )
+    return success_response(to_investigation_dto(db, inv) if inv else None)
+
+
+@router.post(
+    "/{case_id}/investigation/start",
+    response_model=ApiResponse[CaseInteractionDTO],
+    summary="Create isolated sandbox workspace and execute autonomous engineering investigation",
+)
+def start_engineering_investigation(
+    case_id: str,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    provider: LLMProvider = Depends(get_llm_provider),
+    actor: ActorContext = Depends(get_current_actor),
+) -> ApiResponse[CaseInteractionDTO]:
+    _require_permission(actor, "cases:run_agent")
+    case = get_case_or_404(db, case_id)
+    ws = get_or_create_workspace(db, case=case, settings=settings)
+
+    inv = (
+        db.query(EngineeringInvestigation)
+        .filter(EngineeringInvestigation.case_id == case.id)
+        .order_by(EngineeringInvestigation.created_at.desc())
+        .first()
+    )
+    if inv is None:
+        inv = EngineeringInvestigation(
+            case_id=case.id,
+            workspace_id=ws.id,
+            status="investigating",
+            reproduction_status="not_attempted",
+        )
+        db.add(inv)
+        db.flush()
+
+    if case.status != CaseStatus.INVESTIGATING.value:
+        validated = validate_transition(
+            case.status, CaseStatus.INVESTIGATING.value, initiated_by_llm=False
+        )
+        case.status = validated.value
+    db.commit()
+
+    conv = get_target_conversation(db, case_id=case.id)
+    orchestrator = _make_orchestrator(provider, settings)
+    outcome = orchestrator.run_turn(
+        db=db,
+        case=case,
+        conversation_id=conv.id,
+        actor=actor,
+    )
+    db.refresh(conv)
+    return success_response(
+        CaseInteractionDTO(
+            case=to_case_summary_dto(outcome.case),
+            conversation=to_conversation_dto(db, conv),
+            latest_run=to_agent_run_dto(db, outcome.agent_run),
+            assistant_message=(
+                to_message_dto(outcome.assistant_message)
+                if outcome.assistant_message
+                else None
+            ),
+            provider_error=None,
+        )
+    )
+
+
+@router.post(
+    "/{case_id}/reviews/{review_id}/decision",
+    response_model=ApiResponse[EngineeringReviewDTO],
+    summary="Approve or reject an engineering fix review and trigger GitHub PR creation if configured",
+)
+def decide_engineering_review(
+    case_id: str,
+    review_id: str,
+    payload: ReviewDecisionRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    actor: ActorContext = Depends(get_current_actor),
+) -> ApiResponse[EngineeringReviewDTO]:
+    _require_permission(actor, "cases:approve_engineering")
+    case = get_case_or_404(db, case_id)
+    review = (
+        db.query(EngineeringReview)
+        .filter(EngineeringReview.id == review_id, EngineeringReview.case_id == case.id)
+        .one_or_none()
+    )
+    if review is None:
+        raise NotFoundError(message=f"Engineering review '{review_id}' not found")
+
+    inv = (
+        db.query(EngineeringInvestigation)
+        .filter(EngineeringInvestigation.id == review.investigation_id)
+        .one()
+    )
+    patch = db.query(PatchAttempt).filter(PatchAttempt.id == review.patch_attempt_id).one()
+    ws = get_or_create_workspace(db, case=case, settings=settings)
+
+    review.approval_status = payload.decision
+    review.approver_identity = actor.identity
+    if payload.notes:
+        review.decision_notes = payload.notes
+
+    if payload.decision == "rejected":
+        review.integration_status = "rejected"
+        if patch.application_status == "applied":
+            ok_rb, restored_hash = rollback_snapshot(
+                ws=ws,
+                patch_id=patch.id,
+                expected_pre_hash=patch.pre_patch_hash or ws.baseline_hash,
+            )
+            patch.application_status = "reverted"
+            patch.rollback_status = "rolled_back" if ok_rb else "rollback_failed"
+            patch.post_rollback_hash = restored_hash
+        inv.status = "review_rejected"
+        case.status = validate_transition(
+            case.status, CaseStatus.INVESTIGATING.value, initiated_by_llm=False
+        ).value
+    else:
+        review.integration_status = "approved_ready_for_pr"
+        latest_test = (
+            db.query(TestExecution)
+            .filter(
+                TestExecution.patch_attempt_id == patch.id,
+                TestExecution.target_type == "candidate_patch",
+            )
+            .order_by(TestExecution.created_at.desc())
+            .first()
+        )
+        if payload.create_pr:
+            create_github_pr_if_configured(
+                case=case,
+                investigation=inv,
+                review=review,
+                patch=patch,
+                ws=ws,
+                latest_test=latest_test,
+                settings=settings,
+            )
+            if review.integration_status == "pr_created":
+                case.status = validate_transition(
+                    case.status, CaseStatus.PR_CREATED.value, initiated_by_llm=False
+                ).value
+                inv.status = "pr_created"
+
+    db.add(
+        AuditEvent(
+            action=f"engineering_review.{payload.decision}",
+            entity_type="engineering_review",
+            entity_id=review.id,
+            details_json=json.dumps(
+                {
+                    "case_id": case.id,
+                    "actor": actor.identity,
+                    "integration_status": review.integration_status,
+                    "pr_url": review.pr_url,
+                }
+            ),
+            request_id=request_id_ctx.get(),
+        )
+    )
+    db.commit()
+    db.refresh(review)
+    return success_response(to_review_dto(review))
+
+
+@router.post(
+    "/{case_id}/workspace/fault-injection",
+    response_model=ApiResponse[EngineeringWorkspaceDTO],
+    summary="Explicitly toggle evaluation-only fault injection on a case's isolated workspace",
+)
+def toggle_workspace_fault_injection(
+    case_id: str,
+    payload: FaultInjectionToggleRequest,
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+    actor: ActorContext = Depends(get_current_actor),
+) -> ApiResponse[EngineeringWorkspaceDTO]:
+    _require_permission(actor, "cases:approve_engineering")
+    case = get_case_or_404(db, case_id)
+    ws = get_or_create_workspace(db, case=case, settings=settings)
+    ws.fault_injection_enabled = payload.enabled
+    db.add(
+        AuditEvent(
+            action="workspace.fault_injection_toggled",
+            entity_type="engineering_workspace",
+            entity_id=ws.id,
+            details_json=json.dumps({"enabled": payload.enabled, "actor": actor.identity}),
+            request_id=request_id_ctx.get(),
+        )
+    )
+    db.commit()
+    db.refresh(ws)
+    return success_response(to_workspace_dto(ws))

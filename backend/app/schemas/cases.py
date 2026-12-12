@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 
 from app.models.enums import CaseClassification, CasePriority, CaseStatus, KnowledgeCategory
+from app.schemas.engineering import EngineeringInvestigationDTO, EngineeringWorkspaceDTO
 
 
 # --- Request Schemas ---
@@ -157,6 +158,8 @@ class CaseDetailDTO(BaseModel):
     classification_history: list[ClassificationHistoryDTO] = Field(default_factory=list)
     evidence: list[EvidenceDTO] = Field(default_factory=list)
     agent_runs: list[AgentRunDTO] = Field(default_factory=list)
+    engineering_workspace: EngineeringWorkspaceDTO | None = None
+    engineering_investigation: EngineeringInvestigationDTO | None = None
 
 
 class CaseInteractionDTO(BaseModel):

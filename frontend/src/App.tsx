@@ -5,6 +5,7 @@ import { PlannedModuleView } from "./components/PlannedModuleView";
 import { useSystemHealth } from "./hooks/useSystemHealth";
 import { CasesPage } from "./pages/CasesPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { SandboxPage } from "./pages/SandboxPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import type { NavSectionId } from "./types/api";
 
@@ -43,6 +44,8 @@ export function App() {
             />
           ) : activeSection === "cases" ? (
             <CasesPage onOpenCase={handleOpenCase} />
+          ) : activeSection === "sandbox" ? (
+            <SandboxPage />
           ) : (
             <PlannedModuleView item={currentNav} />
           )}

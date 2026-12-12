@@ -1,22 +1,22 @@
-# Known Limitations (Phase 1)
+# Known Limitations (Phase 2)
 
-This document accurately reflects current capabilities and boundaries at the end of **Phase 1**:
+This document accurately reflects current capabilities and boundaries at the end of **Phase 2**:
 
-1. **Workflow Modules Scheduled for Phases 2–6**:
-   - **Engineering Sandbox (`Phase 2`)**: Code inspection, bug reproduction, sandbox patching, real test execution, GitHub PR creation, and engineering escalation are not implemented yet. Bug requests stop at `ready_for_investigation` once sufficient context is gathered.
-   - **Product Requirements & Approvals (`Phase 3`)**: Versioned PRDs, stakeholder conflict detection/resolution, approval workflows, and engineering ticket generation are not implemented yet. Product requests stop at `ready_for_product_planning`.
-   - **Follow-ups, Full Knowledge Conflict Governance & Auth (`Phase 4`)**: Follow-up scheduling, reopening automation, and knowledge version conflict resolution are scheduled for Phase 4.
-   - **Evaluations (`Phase 6`) & Docker (`Phase 7`)**: Formal behavioural dataset runners and Docker deployment files are scheduled for Phases 6–7.
+1. **Docker Daemon Unavailable in Current Host Environment**:
+   - `WorkspaceManager` supports container-isolated test execution (`docker_isolated` with `--network=none`, `--cap-drop=ALL`, read-only tests mount), **however** the Docker Desktop daemon (`//./pipe/docker_engine`) was not running during Phase 2 execution.
+   - Consequently, test runs executed via the `restricted_ast_validated_subprocess` fallback: Python AST validation blocks unsafe imports (`os`, `subprocess`, `sys`, `socket`, etc.) and `eval`/`exec`/`open`, test files are verified immutable via SHA-256 hash, and the subprocess runs with secrets stripped from the environment. This is explicitly documented as **restricted AST-validated subprocess isolation**, not container-grade OS isolation.
 
-2. **Temporary Authentication & Identity Limitation**:
-   - Full user login, JWT/session authentication, and per-user RBAC are scheduled for Phase 4.
-   - In Phase 1, the API uses a trusted server-side development actor (`DEV_USER_EMAIL`, `DEV_USER_ROLE` in settings) and enforces `ROLE_PERMISSIONS` at tool boundaries. Client request bodies cannot supply or override actor roles.
+2. **GitHub Remote Pull Request Pending Credentials**:
+   - `GITHUB_TOKEN`, `GITHUB_REPO_OWNER`, and `GITHUB_REPO_NAME` are not configured in `backend/.env`.
+   - Therefore, approved fixes create a genuine local review branch (`resolveai/fix-...`), real commit SHA, and real Git diff in an isolated sandbox-only Git repository (`git_review`), with `integration_status = "local_branch_only_github_unconfigured"`. Remote GitHub PR creation remains pending real repository credentials.
 
-3. **MVP Knowledge Retrieval Mechanism**:
-   - `search_knowledge` and `search_similar_cases` use SQLite lexical token/tag scoring and phrase bonuses rather than semantic vector embeddings. Queries with zero shared keywords/tags will not match semantically related documents.
+3. **Workflow Modules Scheduled for Phases 3–7**:
+   - Versioned PRDs, stakeholder conflict detection/resolution, and engineering ticket generation (**Phase 3**).
+   - Full user authentication, JWT/session RBAC enforcement, follow-up automation, and full knowledge conflict resolution (**Phase 4**).
+   - Behavioural evaluation suite (**Phase 6**) and Docker deployment packaging (**Phase 7**).
 
-4. **Sample Sandbox Knowledge**:
-   - Seeded records in `knowledge_records` and historical cases `RAI-0001` / `RAI-0002` are fictional sample sandbox data (flagged `is_sample_sandbox=True`) for demonstration and testing. In particular, the 7 PM outbound calling restriction is an organization-specific sample policy, not a universal legal assertion.
+4. **Temporary Development Identity**:
+   - `get_trusted_actor()` resolves actor identity and permissions from server configuration (`DEV_USER_EMAIL`, `DEV_USER_ROLE`); client request bodies cannot override roles.
 
-5. **Gemini API Rate Limits**:
-   - Rapid bursts of multi-turn tool-calling requests against a free-tier Gemini API key can hit upstream RPM/TPM limits (`PROVIDER_RATE_LIMITED`). ResolveAI handles this safely via bounded retries, preserved case/message state, and explicit UI/API Retry controls.
+5. **Evaluation-Only Fault Injection Mechanism**:
+   - `test_evaluation_only_fault_injection_gate` is skipped by default and only triggers when `EngineeringWorkspace.fault_injection_enabled` is explicitly enabled via `POST /api/v1/cases/{id}/workspace/fault-injection` (or `RESOLVEAI_EVAL_FAULT_INJECTION=true`). It is always labeled `[EVALUATION_ONLY_FAULT_INJECTION]` and never presented as a natural AI error.

@@ -36,5 +36,14 @@
 
 ## ADR-008: Server-Side Trusted Development Identity Until Phase 4 Auth
 - **Status**: Accepted (Phase 1)
-- **Context**: Full authentication/RBAC is scheduled for Phase 4, but Phase 1 tools require permission boundaries.
+- **Context**: Full authentication/RBAC is scheduled for Phase 4, but Phase 1–2 tools require permission boundaries.
 - **Selected Approach**: `get_trusted_actor()` derives actor identity and `ROLE_PERMISSIONS` strictly from server configuration (`DEV_USER_ROLE`, `DEV_USER_EMAIL`), never trusting client-supplied role claims.
+
+## ADR-009: Docker-First + AST-Validated Restricted Subprocess & Dedicated Sandbox Git Repo
+- **Status**: Accepted (Phase 2)
+- **Context**: Docker Desktop daemon may not be running in all local review environments, and executing arbitrary model-generated Python or cloning `.git` inside restricted Windows sandboxes has security and MSYS2 lock risks.
+- **Selected Approach**:
+  1. `DockerRunner` (`--network=none`, `--cap-drop=ALL`, read-only tests) when Docker daemon is reachable; otherwise `restricted_ast_validated_subprocess` enforcing strict Python AST import/call allowlists, SHA-256 test immutability checks, and stripped env vars.
+  2. Dedicated sandbox-only Git repository (`git_review` initialized from `BASELINE_SANDBOX_ROOT`) for fix branches/commits, ensuring platform code and `.env` secrets can never be included in a branch or PR.
+  3. Context-aware tool exposure (`core`+`intake` during intake; `core`+`engineering` during investigation) plus final `role="user"` turn normalization for Gemini `generateContent`.
+

@@ -14,9 +14,15 @@ from app.models import (
     Case,
     ClassificationHistory,
     Conversation,
+    EngineeringInvestigation,
+    EngineeringReview,
+    EngineeringWorkspace,
+    EscalationRecord,
     Evidence,
     KnowledgeRecord,
     Message,
+    PatchAttempt,
+    TestExecution,
     ToolExecutionRecord,
 )
 from app.models.enums import (
@@ -37,6 +43,14 @@ from app.schemas.cases import (
     KnowledgeRecordDTO,
     MessageDTO,
     ToolExecutionDTO,
+)
+from app.schemas.engineering import (
+    EngineeringInvestigationDTO,
+    EngineeringReviewDTO,
+    EngineeringWorkspaceDTO,
+    EscalationDTO,
+    PatchAttemptDTO,
+    TestExecutionDTO as EngineeringTestExecutionDTO,
 )
 
 
@@ -380,6 +394,153 @@ def to_agent_run_dto(db: Session, run: AgentRun) -> AgentRunDTO:
     )
 
 
+def to_workspace_dto(ws: EngineeringWorkspace) -> EngineeringWorkspaceDTO:
+    return EngineeringWorkspaceDTO(
+        id=ws.id,
+        case_id=ws.case_id,
+        workspace_path=ws.workspace_path,
+        baseline_hash=ws.baseline_hash,
+        current_hash=ws.current_hash,
+        status=ws.status,
+        git_branch=ws.git_branch,
+        fault_injection_enabled=ws.fault_injection_enabled,
+        created_at=ws.created_at,
+        updated_at=ws.updated_at,
+    )
+
+
+def to_patch_dto(p: PatchAttempt) -> PatchAttemptDTO:
+    return PatchAttemptDTO(
+        id=p.id,
+        investigation_id=p.investigation_id,
+        case_id=p.case_id,
+        attempt_number=p.attempt_number,
+        baseline_hash=p.baseline_hash,
+        proposed_diff=p.proposed_diff,
+        patch_signature=p.patch_signature,
+        rationale=p.rationale,
+        expected_impact=p.expected_impact,
+        supporting_evidence_ids=_safe_json_list(p.supporting_evidence_ids_json),
+        affected_files=_safe_json_list(p.affected_files_json),
+        validation_status=p.validation_status,
+        validation_error=p.validation_error,
+        application_status=p.application_status,
+        rollback_status=p.rollback_status,
+        pre_patch_hash=p.pre_patch_hash,
+        post_rollback_hash=p.post_rollback_hash,
+        created_at=p.created_at,
+        updated_at=p.updated_at,
+    )
+
+
+def to_test_execution_dto(t: TestExecution) -> EngineeringTestExecutionDTO:
+    return EngineeringTestExecutionDTO(
+        id=t.id,
+        investigation_id=t.investigation_id,
+        case_id=t.case_id,
+        patch_attempt_id=t.patch_attempt_id,
+        target_type=t.target_type,
+        command_identifier=t.command_identifier,
+        exit_code=t.exit_code,
+        stdout=t.stdout,
+        stderr=t.stderr,
+        passed_count=t.passed_count,
+        failed_count=t.failed_count,
+        error_count=t.error_count,
+        skipped_count=t.skipped_count,
+        duration_ms=t.duration_ms,
+        timed_out=t.timed_out,
+        execution_environment=t.execution_environment,
+        fault_injection_active=t.fault_injection_active,
+        created_at=t.created_at,
+    )
+
+
+def to_review_dto(r: EngineeringReview) -> EngineeringReviewDTO:
+    return EngineeringReviewDTO(
+        id=r.id,
+        investigation_id=r.investigation_id,
+        case_id=r.case_id,
+        patch_attempt_id=r.patch_attempt_id,
+        approval_status=r.approval_status,
+        approver_identity=r.approver_identity,
+        decision_notes=r.decision_notes,
+        git_branch=r.git_branch,
+        commit_sha=r.commit_sha,
+        git_diff=r.git_diff,
+        pr_url=r.pr_url,
+        integration_status=r.integration_status,
+        failure_details=r.failure_details,
+        created_at=r.created_at,
+        updated_at=r.updated_at,
+    )
+
+
+def to_escalation_dto(e: EscalationRecord) -> EscalationDTO:
+    return EscalationDTO(
+        id=e.id,
+        case_id=e.case_id,
+        investigation_id=e.investigation_id,
+        reason=e.reason,
+        business_impact=e.business_impact,
+        reproduction_steps=e.reproduction_steps,
+        evidence_ids=_safe_json_list(e.evidence_ids_json),
+        attempted_patch_ids=_safe_json_list(e.attempted_patch_ids_json),
+        test_failure_summary=e.test_failure_summary,
+        remaining_uncertainties=e.remaining_uncertainties,
+        recommended_actions=e.recommended_actions,
+        status=e.status,
+        created_at=e.created_at,
+        updated_at=e.updated_at,
+    )
+
+
+def to_investigation_dto(db: Session, inv: EngineeringInvestigation) -> EngineeringInvestigationDTO:
+    patches = (
+        db.query(PatchAttempt)
+        .filter(PatchAttempt.investigation_id == inv.id)
+        .order_by(PatchAttempt.attempt_number.asc())
+        .all()
+    )
+    tests = (
+        db.query(TestExecution)
+        .filter(TestExecution.investigation_id == inv.id)
+        .order_by(TestExecution.created_at.asc())
+        .all()
+    )
+    reviews = (
+        db.query(EngineeringReview)
+        .filter(EngineeringReview.investigation_id == inv.id)
+        .order_by(EngineeringReview.created_at.asc())
+        .all()
+    )
+    escalations = (
+        db.query(EscalationRecord)
+        .filter(EscalationRecord.investigation_id == inv.id)
+        .order_by(EscalationRecord.created_at.asc())
+        .all()
+    )
+    return EngineeringInvestigationDTO(
+        id=inv.id,
+        case_id=inv.case_id,
+        workspace_id=inv.workspace_id,
+        expected_behaviour=inv.expected_behaviour,
+        actual_behaviour=inv.actual_behaviour,
+        reproduction_status=inv.reproduction_status,
+        investigation_summary=inv.investigation_summary,
+        root_cause_hypothesis=inv.root_cause_hypothesis,
+        supporting_evidence_ids=_safe_json_list(inv.supporting_evidence_ids_json),
+        status=inv.status,
+        patch_attempts_count=inv.patch_attempts_count,
+        created_at=inv.created_at,
+        updated_at=inv.updated_at,
+        patch_attempts=[to_patch_dto(p) for p in patches],
+        test_executions=[to_test_execution_dto(t) for t in tests],
+        reviews=[to_review_dto(r) for r in reviews],
+        escalations=[to_escalation_dto(e) for e in escalations],
+    )
+
+
 def build_case_detail(db: Session, case: Case) -> CaseDetailDTO:
     conv = (
         db.query(Conversation)
@@ -405,12 +566,25 @@ def build_case_detail(db: Session, case: Case) -> CaseDetailDTO:
         .order_by(AgentRun.started_at.desc())
         .all()
     )
+    ws = (
+        db.query(EngineeringWorkspace)
+        .filter(EngineeringWorkspace.case_id == case.id)
+        .one_or_none()
+    )
+    inv = (
+        db.query(EngineeringInvestigation)
+        .filter(EngineeringInvestigation.case_id == case.id)
+        .order_by(EngineeringInvestigation.created_at.desc())
+        .first()
+    )
     return CaseDetailDTO(
         case=to_case_summary_dto(case),
         active_conversation=to_conversation_dto(db, conv) if conv else None,
         classification_history=[to_classification_dto(h) for h in history],
         evidence=[to_evidence_dto(e) for e in evidence_items],
         agent_runs=[to_agent_run_dto(db, r) for r in runs],
+        engineering_workspace=to_workspace_dto(ws) if ws else None,
+        engineering_investigation=to_investigation_dto(db, inv) if inv else None,
     )
 
 

@@ -28,9 +28,9 @@ export const NAV_ITEMS: NavItem[] = [
     id: "sandbox",
     label: "Engineering Sandbox",
     phase: "Phase 2",
-    implemented: false,
+    implemented: true,
     description:
-      "Autonomous reproduction, log/code investigation, sandbox patching, test execution, and GitHub PRs.",
+      "Fictional collection dashboard, payment ledger, 7 PM calling eligibility policy checker, logs, and safe reset.",
   },
   {
     id: "prds",

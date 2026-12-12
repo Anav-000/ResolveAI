@@ -30,6 +30,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "cases:create",
             "cases:comment",
             "cases:run_agent",
+            "cases:approve_engineering",
             "knowledge:read",
             "tools:read_context",
             "tools:search_knowledge",
@@ -40,6 +41,12 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "tools:request_clarification",
             "tools:mark_context_sufficient",
             "tools:request_human_review",
+            "tools:sandbox_inspect",
+            "tools:sandbox_read",
+            "tools:sandbox_patch",
+            "tools:sandbox_test",
+            "tools:engineering_review",
+            "tools:escalate",
         }
     ),
     "product_manager": frozenset(
@@ -48,6 +55,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "cases:create",
             "cases:comment",
             "cases:run_agent",
+            "cases:approve_engineering",
             "knowledge:read",
             "tools:read_context",
             "tools:search_knowledge",
@@ -58,6 +66,12 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "tools:request_clarification",
             "tools:mark_context_sufficient",
             "tools:request_human_review",
+            "tools:sandbox_inspect",
+            "tools:sandbox_read",
+            "tools:sandbox_patch",
+            "tools:sandbox_test",
+            "tools:engineering_review",
+            "tools:escalate",
         }
     ),
     "admin": frozenset(
@@ -66,6 +80,7 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "cases:create",
             "cases:comment",
             "cases:run_agent",
+            "cases:approve_engineering",
             "knowledge:read",
             "tools:read_context",
             "tools:search_knowledge",
@@ -76,6 +91,12 @@ ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
             "tools:request_clarification",
             "tools:mark_context_sufficient",
             "tools:request_human_review",
+            "tools:sandbox_inspect",
+            "tools:sandbox_read",
+            "tools:sandbox_patch",
+            "tools:sandbox_test",
+            "tools:engineering_review",
+            "tools:escalate",
         }
     ),
 }

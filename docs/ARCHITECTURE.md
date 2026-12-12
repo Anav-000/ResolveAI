@@ -147,5 +147,24 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - User messages and prior case state are committed BEFORE invoking the LLM. If a provider error occurs, the failed `AgentRun` is recorded, user data remains intact, and `POST /api/v1/cases/{case_id}/runs` enables clean retry/recovery.
 
 ### Temporary Authentication Limitation
-- Full user authentication and session RBAC are scheduled for Phase 4. In Phase 1, `get_trusted_actor()` resolves identity and permissions from server configuration (`DEV_USER_EMAIL`, `DEV_USER_ROLE`) and ignores client-supplied role claims.
+- Full user authentication and session RBAC are scheduled for Phase 4. In Phase 1–2, `get_trusted_actor()` resolves identity and permissions from server configuration (`DEV_USER_EMAIL`, `DEV_USER_ROLE`) and ignores client-supplied role claims.
+
+---
+
+## 6. Phase 2 Engineering Sandbox, Isolation & Failure Recovery Design
+
+### Per-Case Isolated Workspace & Path Confinement
+- Each case investigation receives a dedicated isolated copy under `backend/workspaces/<ref>_<case_id>/sandbox` (`EngineeringWorkspace`), leaving the baseline `sandbox/` and ResolveAI's `backend/`/`frontend/` untouched.
+- `resolve_confined_path()` canonicalizes every file path, rejects absolute paths, `..` traversal, and symlink escapes.
+- Modifiable files are restricted strictly to `MODIFIABLE_SOURCE_FILES` (`dashboard.py`, `payments.py`, `reports.py`, `models.py`, `api.py`). `tests/` and compliance calling rules (`calling.py`, `config.py`) are immutable and verified by SHA-256 hash before patching and testing (`IMMUTABLE_TESTS_MODIFIED`).
+
+### Patch Validation & Test Runner Isolation
+- Candidate edits (`propose_patch`) validate target uniqueness, max changed files (`3`), max patch size (`32 KB`), max file size (`64 KB`), and Python AST safety (`validate_python_ast` blocks disallowed imports like `os`/`subprocess`/`socket`, `eval`/`exec`/`open`, and dunder escapes).
+- `run_workspace_tests()` checks if Docker is available (`docker_isolated` with `--network=none`, `--cap-drop=ALL`, read-only tests mount). When Docker daemon is unavailable, it executes predefined `pytest` commands via `restricted_ast_validated_subprocess` with secrets stripped from `env` and strict timeout (`20s`).
+
+### Failed-Test Recovery, Git Branching & PR Approval Gate
+- If any candidate patch fails `pytest` or times out, `run_sandbox_tests` automatically restores the pre-patch byte snapshot (`rollback_snapshot`), verifies `post_rollback_hash == pre_patch_hash`, records `rolled_back`, blocks PR creation, and prevents duplicate identical patch proposals.
+- Bounded to `SANDBOX_MAX_PATCH_ATTEMPTS=2` attempts; exhausting attempts or hitting unresolvable failures triggers `escalate_investigation` (`EscalationRecord` with reproduction steps, evidence, attempted patches, and test failure stdout).
+- Passing tests allow `request_engineering_review`, which initializes a sandbox-only Git repository (`git_review`), commits ONLY the validated sandbox diff on `resolveai/fix-<ref>-<patch>`, records the real commit SHA, and gates `create_github_pr_if_configured()` behind explicit human approval (`EngineeringReview.approval_status == "approved"`) and passing tests.
+
 

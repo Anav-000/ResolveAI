@@ -165,12 +165,125 @@ export interface ProviderErrorNotice {
   message: string;
 }
 
+export interface EngineeringWorkspaceData {
+  id: string;
+  case_id: string;
+  workspace_path: string;
+  baseline_hash: string;
+  current_hash: string;
+  status: string;
+  git_branch: string | null;
+  fault_injection_enabled: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PatchAttemptData {
+  id: string;
+  investigation_id: string;
+  case_id: string;
+  attempt_number: number;
+  baseline_hash: string;
+  proposed_diff: string;
+  patch_signature: string;
+  rationale: string;
+  expected_impact: string | null;
+  supporting_evidence_ids: string[];
+  affected_files: string[];
+  validation_status: string;
+  validation_error: string | null;
+  application_status: string;
+  rollback_status: string;
+  pre_patch_hash: string | null;
+  post_rollback_hash: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TestExecutionData {
+  id: string;
+  investigation_id: string;
+  case_id: string;
+  patch_attempt_id: string | null;
+  target_type: string;
+  command_identifier: string;
+  exit_code: number;
+  stdout: string;
+  stderr: string;
+  passed_count: number | null;
+  failed_count: number | null;
+  error_count: number | null;
+  skipped_count: number | null;
+  duration_ms: number;
+  timed_out: boolean;
+  execution_environment: string;
+  fault_injection_active: boolean;
+  created_at: string;
+}
+
+export interface EngineeringReviewData {
+  id: string;
+  investigation_id: string;
+  case_id: string;
+  patch_attempt_id: string;
+  approval_status: string;
+  approver_identity: string | null;
+  decision_notes: string | null;
+  git_branch: string | null;
+  commit_sha: string | null;
+  git_diff: string | null;
+  pr_url: string | null;
+  integration_status: string;
+  failure_details: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EscalationData {
+  id: string;
+  case_id: string;
+  investigation_id: string;
+  reason: string;
+  business_impact: string;
+  reproduction_steps: string;
+  evidence_ids: string[];
+  attempted_patch_ids: string[];
+  test_failure_summary: string;
+  remaining_uncertainties: string;
+  recommended_actions: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EngineeringInvestigationData {
+  id: string;
+  case_id: string;
+  workspace_id: string | null;
+  expected_behaviour: string | null;
+  actual_behaviour: string | null;
+  reproduction_status: string;
+  investigation_summary: string | null;
+  root_cause_hypothesis: string | null;
+  supporting_evidence_ids: string[];
+  status: string;
+  patch_attempts_count: number;
+  created_at: string;
+  updated_at: string;
+  patch_attempts: PatchAttemptData[];
+  test_executions: TestExecutionData[];
+  reviews: EngineeringReviewData[];
+  escalations: EscalationData[];
+}
+
 export interface CaseDetailData {
   case: CaseSummary;
   active_conversation: ConversationData | null;
   classification_history: ClassificationHistoryItem[];
   evidence: EvidenceItem[];
   agent_runs: AgentRunItem[];
+  engineering_workspace: EngineeringWorkspaceData | null;
+  engineering_investigation: EngineeringInvestigationData | null;
 }
 
 export interface CaseInteractionData {

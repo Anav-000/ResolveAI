@@ -45,14 +45,33 @@ class Settings(BaseSettings):
     # Agent Orchestrator Bounds
     agent_max_iterations: int = Field(default=8, ge=1, le=20)
     agent_max_tool_calls: int = Field(default=12, ge=1, le=30)
-    agent_max_duration_seconds: float = Field(default=60.0, ge=5.0, le=300.0)
-    context_max_messages: int = Field(default=20, ge=4, le=100)
-    context_max_chars: int = Field(default=24000, ge=2000, le=120000)
+    agent_engineering_max_iterations: int = Field(default=18, ge=4, le=30)
+    agent_engineering_max_tool_calls: int = Field(default=26, ge=4, le=40)
+    agent_max_duration_seconds: float = Field(default=90.0, ge=5.0, le=300.0)
+    context_max_messages: int = Field(default=12, ge=4, le=100)
+    context_max_chars: int = Field(default=16000, ge=2000, le=120000)
 
     # Development trusted identity (replaced by full auth/RBAC in Phase 4)
     dev_user_email: str = Field(default="pm-lead@resolveai.local")
     dev_user_name: str = Field(default="Product Lead (Dev)")
     dev_user_role: str = Field(default="product_manager")
+
+    # Phase 2 Engineering Sandbox & Isolation Settings
+    sandbox_workspaces_dir: str = Field(default="./workspaces")
+    sandbox_max_file_bytes: int = Field(default=65536, ge=1024, le=1048576)
+    sandbox_max_patch_bytes: int = Field(default=32768, ge=512, le=524288)
+    sandbox_max_changed_files: int = Field(default=3, ge=1, le=10)
+    sandbox_test_timeout_seconds: float = Field(default=20.0, ge=3.0, le=120.0)
+    sandbox_max_patch_attempts: int = Field(default=2, ge=1, le=5)
+    sandbox_use_docker_if_available: bool = Field(default=True)
+    sandbox_docker_image: str = Field(default="python:3.13-slim")
+
+    # Phase 2 GitHub Integration (never logged or exposed)
+    github_token: str | None = Field(default=None)
+    github_repo_owner: str | None = Field(default=None)
+    github_repo_name: str | None = Field(default=None)
+    github_base_branch: str = Field(default="master")
+    github_allowed_branch_prefix: str = Field(default="resolveai/fix-")
 
     @field_validator("backend_cors_origins", mode="before")
     @classmethod

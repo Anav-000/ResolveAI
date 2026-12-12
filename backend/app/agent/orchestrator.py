@@ -21,7 +21,7 @@ from app.models import AgentRun, Case, Message
 from app.models.base import utc_now
 from app.models.enums import AgentRunStatus, CaseStatus, MessageRole
 from app.services.workflow import validate_transition
-from app.tools.registry import ToolRegistry, ToolRuntimeContext
+from app.tools.registry import ENGINEERING_TOOL_STATUSES, ToolRegistry, ToolRuntimeContext
 
 logger = get_logger(__name__)
 
@@ -118,13 +118,25 @@ class AgentOrchestrator:
             db, case=case, conversation_id=conversation_id, settings=self.settings
         )
         conversation_messages: list[ProviderMessage] = list(built_ctx.messages)
-        tool_specs = self.tool_registry.list_specs(actor)
+        is_engineering = case.status in ENGINEERING_TOOL_STATUSES
+        max_iterations = (
+            self.settings.agent_engineering_max_iterations
+            if is_engineering
+            else self.settings.agent_max_iterations
+        )
+        max_tool_calls = (
+            self.settings.agent_engineering_max_tool_calls
+            if is_engineering
+            else self.settings.agent_max_tool_calls
+        )
+        tool_specs = self.tool_registry.list_specs(actor, case_status=case.status)
         runtime_ctx = ToolRuntimeContext(
             db=db,
             case=case,
             conversation_id=conversation_id,
             agent_run_id=run.id,
             actor=actor,
+            settings=self.settings,
         )
 
         run_start = time.perf_counter()
@@ -140,7 +152,9 @@ class AgentOrchestrator:
         assistant_msg: Message | None = None
 
         try:
-            for iteration in range(1, self.settings.agent_max_iterations + 1):
+            iteration = 0
+            while iteration < max_iterations:
+                iteration += 1
                 elapsed_s = time.perf_counter() - run_start
                 if elapsed_s >= self.settings.agent_max_duration_seconds:
                     run_status = AgentRunStatus.TIMED_OUT
@@ -193,7 +207,7 @@ class AgentOrchestrator:
                 limit_hit = False
 
                 for tc in response.tool_calls:
-                    if run.tool_calls_count >= self.settings.agent_max_tool_calls:
+                    if run.tool_calls_count >= max_tool_calls:
                         limit_hit = True
                         tool_results.append(
                             ToolCallResultPayload(
