@@ -1,6 +1,6 @@
-# Known Limitations (Phase 4)
+# Known Limitations (Phase 5)
 
-This document accurately reflects current capabilities and boundaries after **Phase 4**:
+This document accurately reflects current capabilities and boundaries after **Phase 5**:
 
 1. **Docker Isolation Policy & Container Prerequisites**:
    - Candidate sandbox tests require the running Docker daemon (`29.9.3` verified on host) and the built runner image `resolveai-sandbox-runner:latest` (`sandbox/Dockerfile.runner`).
@@ -20,9 +20,11 @@ This document accurately reflects current capabilities and boundaries after **Ph
 
 5. **Notifications & Authentication Scope**:
    - Follow-up scheduling delivers alerts to a persistent **in-app notification inbox** (`InAppNotification`) and runs an in-process async lifespan scheduler; external email or Slack connectors are not implemented.
-   - Demo accounts are seeded strictly when `DEMO_AUTH_ENABLED=true` and `ENVIRONMENT != "production"`, with `admin@resolveai.local` omitted from public `/api/v1/auth/demo-accounts`. Any `ENVIRONMENT=production` deployment must supply a strong random `AUTH_SECRET_KEY` and disable `DEMO_AUTH_ENABLED`.
+   - Demo accounts are seeded strictly when `DEMO_AUTH_ENABLED=true` and `ENVIRONMENT != "production"`, with `admin@resolveai.local` omitted from public `/api/v1/auth/demo-accounts`. In Phase 5, the UI demo selector pre-fills the chosen demo email while still requiring explicit password entry on Sign In / Switch Account (`demo_password_hint`), avoiding hardcoded passwords in frontend bundles. Any `ENVIRONMENT=production` deployment must supply a strong random `AUTH_SECRET_KEY` and disable `DEMO_AUTH_ENABLED`.
 
-6. **Remaining Modules Scheduled for Phases 5–7**:
-   - End-to-end visual browser verification and frontend polish across all authenticated flows (**Phase 5**).
+6. **Tool Execution Trace Timing**:
+   - Agent tool execution summaries, token counts, and evidence items are fetched and rendered cleanly upon completion of each bounded backend `/messages` or `/resume` call; live token-by-token / WebSocket streaming is not implemented in this phase.
+
+7. **Remaining Modules Scheduled for Phases 6–7**:
    - Full 5-scenario behavioral evaluation dataset & regression harness under `evaluations/` (**Phase 6**).
    - Full platform Docker Compose packaging & final demonstration prep (**Phase 7**).

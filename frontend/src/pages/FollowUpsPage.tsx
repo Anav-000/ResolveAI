@@ -108,11 +108,12 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">
+          <h2 className="text-lg font-semibold text-slate-900">
             Autonomous Follow-ups &amp; In-App Inbox
           </h2>
-          <p className="text-xs text-slate-400">
-            Tracked stakeholder actions, overdue reminders, bounded escalations, and notification history.
+          <p className="text-xs text-slate-500">
+            Tracked stakeholder actions, overdue reminders, bounded escalations, and notification
+            history.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -120,7 +121,7 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
             aria-label="Filter follow-up status"
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-200"
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
           >
             <option value="all">All Statuses</option>
             <option value="pending">Pending</option>
@@ -134,7 +135,7 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
               type="button"
               disabled={busy}
               onClick={() => void handleEvaluateNow()}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
               Evaluate Due Follow-ups
@@ -144,37 +145,40 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
             type="button"
             disabled={busy || loading}
             onClick={() => void load()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
             Refresh
           </button>
         </div>
       </div>
 
       {lastEval && (
-        <div className="rounded-lg border border-indigo-500/30 bg-indigo-950/20 p-3 text-xs text-indigo-200">
+        <div className="rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-xs text-indigo-900">
           Scheduler check: checked {lastEval.due_checked} due item(s), created{" "}
           {lastEval.notifications_created} notification(s), escalated {lastEval.escalated_count}.
         </div>
       )}
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+        >
           {error}
         </div>
       )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="space-y-3 lg:col-span-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
-            <Clock className="h-4 w-4 text-amber-400" />
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Clock className="h-4 w-4 text-amber-600" />
             Follow-up Queue ({followUps.length})
           </h3>
           {loading ? (
-            <p className="text-xs text-slate-400">Loading follow-ups...</p>
+            <p className="text-xs text-slate-500">Loading follow-ups...</p>
           ) : followUps.length === 0 ? (
-            <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-xs text-slate-500">
               No follow-up reminders match the selected filter.
             </div>
           ) : (
@@ -188,32 +192,32 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
                 return (
                   <div
                     key={f.id}
-                    className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs space-y-2"
+                    className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs space-y-2"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-indigo-300">
+                      <span className="font-mono font-semibold text-indigo-700">
                         {f.follow_up_type} • Owner: {f.responsible_identity}
                       </span>
                       <div className="flex items-center gap-1.5">
                         {isOverdue && (
-                          <span className="rounded bg-rose-500/15 px-2 py-0.5 text-[10px] font-medium text-rose-300">
+                          <span className="rounded border border-rose-200 bg-rose-50 px-2 py-0.5 text-[10px] font-semibold text-rose-700">
                             OVERDUE
                           </span>
                         )}
-                        <span className="rounded bg-slate-800 px-2 py-0.5 uppercase text-slate-200">
+                        <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 uppercase font-semibold text-slate-700">
                           {f.status} ({f.reminder_count}/{f.escalation_threshold})
                         </span>
                       </div>
                     </div>
-                    <p className="text-slate-200">{f.reason}</p>
-                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-2 text-[11px] text-slate-400">
+                    <p className="text-slate-800">{f.reason}</p>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-2 text-[11px] text-slate-500">
                       <span>Due: {new Date(f.due_at).toLocaleString()}</span>
                       <div className="flex items-center gap-2">
                         {f.case_id && (
                           <button
                             type="button"
                             onClick={() => onOpenCase(f.case_id!)}
-                            className="inline-flex items-center gap-1 text-indigo-300 hover:text-indigo-200"
+                            className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:underline"
                           >
                             Open Case <ArrowRight className="h-3 w-3" />
                           </button>
@@ -224,7 +228,7 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
                               type="button"
                               disabled={busy}
                               onClick={() => void handleAcknowledge(f.id)}
-                              className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-slate-200 hover:bg-slate-700"
+                              className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-700 hover:bg-slate-100"
                             >
                               Acknowledge
                             </button>
@@ -232,7 +236,7 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
                               type="button"
                               disabled={busy}
                               onClick={() => void handleResolve(f.id)}
-                              className="inline-flex items-center gap-1 rounded bg-emerald-600/80 px-2 py-1 text-white hover:bg-emerald-500"
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 font-medium text-white hover:bg-emerald-700"
                             >
                               <Check className="h-3 w-3" />
                               Resolve
@@ -249,39 +253,39 @@ export function FollowUpsPage({ currentUser, onOpenCase }: FollowUpsPageProps) {
         </section>
 
         <section className="space-y-3">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
-            <Bell className="h-4 w-4 text-indigo-400" />
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <Bell className="h-4 w-4 text-indigo-600" />
             In-App Notifications ({notifications.filter((n) => !n.is_read).length} unread)
           </h3>
           <div className="space-y-2 max-h-[36rem] overflow-y-auto pr-1">
             {notifications.length === 0 ? (
-              <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-400">
+              <div className="rounded-xl border border-dashed border-slate-300 bg-white p-5 text-center text-xs text-slate-500">
                 No reminders have fired yet.
               </div>
             ) : (
               notifications.map((n) => (
                 <div
                   key={n.id}
-                  className={`rounded-lg border p-3 text-xs space-y-1 ${
+                  className={`rounded-xl border p-3.5 text-xs space-y-1 shadow-xs ${
                     n.is_read
-                      ? "border-slate-800 bg-slate-900/40 text-slate-400"
-                      : "border-indigo-500/40 bg-indigo-950/20 text-slate-200"
+                      ? "border-slate-200 bg-slate-50/70 text-slate-500"
+                      : "border-indigo-200 bg-white text-slate-800"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold">{n.title}</span>
-                    <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] uppercase">
+                    <span className="font-semibold text-slate-900">{n.title}</span>
+                    <span className="rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 text-[10px] uppercase font-medium">
                       {n.severity}
                     </span>
                   </div>
                   <p>{n.message}</p>
-                  <div className="flex items-center justify-between pt-1 text-[10px] text-slate-400">
+                  <div className="flex items-center justify-between pt-1 text-[10px] text-slate-500">
                     <span>To: {n.recipient_identity}</span>
                     {!n.is_read && (
                       <button
                         type="button"
                         onClick={() => void handleMarkRead(n.id)}
-                        className="text-indigo-300 hover:underline"
+                        className="font-medium text-indigo-700 hover:underline"
                       >
                         Mark read
                       </button>

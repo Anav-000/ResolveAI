@@ -2,11 +2,16 @@
 
 All five scenarios act as end-to-end acceptance tests for ResolveAI's general-purpose reasoning and tool-use architecture. No keyword-based scenario routing or hardcoded AI responses are permitted.
 
-> **Phase 4 Status Note**:
-> - Authentication (`POST /api/v1/auth/login`), RBAC, IDOR checks, ticket ownership/dependencies, scheduled follow-ups & in-app notifications, immutable knowledge versioning/contradiction handling, resolution validation/reopening, and audit/observability are now active across all workflows.
-> - **Scenarios 1, 3, and 5** (Engineering sandbox, policy reclassification, hardened Docker isolation, remote GitHub PR `#1` on `Anav-000/ResolveAI-Sandbox`, and fault-injected rollback/retry/escalation) were implemented in Phase 2 + Integration Corrections and preserved under JWT auth.
-> - **Scenario 2** (`RAI-0010`) and **Scenario 4** (`RAI-0011`), plus an unseen SMS contradiction (`RAI-0013`), were verified live with `gemini-3.5-flash-lite` in Phase 3 and extended in Phase 4 with full ticket lifecycle, due follow-ups, validation closure, continuous learning retrieval, and reopening.
-> - Full automated dataset evaluation across all 5 scenarios (`evaluations/`) and live browser subagent UI walkthrough are scheduled for **Phases 5–6**.
+> **Phase 5 Status Note & Demonstration Walkthrough**:
+> All five mandatory demonstration scenarios have verified persisted cases in `backend/resolveai.db` alongside synthetic demo accounts (enabled when `DEMO_AUTH_ENABLED=true`):
+> - **Login URL**: `http://127.0.0.1:5173` (Backend: `http://127.0.0.1:8000`) — sign in as `pm-lead@resolveai.local`, `ops-manager@resolveai.local`, `compliance-manager@resolveai.local`, `eng-lead@resolveai.local`, or `viewer@resolveai.local` (default local dev password from `DEMO_ACCOUNT_PASSWORD`, or use the UI **Switch Account** button during demos).
+> - **Scenario 1 (Dashboard Bug & Real PR #1)**: Start on **Sandbox** (`2026-12-11` shows defective baseline `INR 14,50,000` + `INR 2,40,000` reversed), then open **`RAI-0003`** in **Cases -> AI Workspace** to inspect conversation, evidence, `<DiffViewer>` patch, passing `docker_isolated` test execution, and external link to open unmerged PR [`#1`](https://github.com/Anav-000/ResolveAI-Sandbox/pull/1).
+> - **Scenario 2 (Ambiguous AI Productivity Requirement)**: Open **`RAI-0010`** in **Cases -> AI Workspace**, **PRDs**, and **Engineering Tickets** to inspect multi-turn discovery, 23-section PRD versions, human approval, and generated tickets.
+> - **Scenario 3 (7 PM Outbound Calling Policy Reclassification)**: Test `19:05 IST` in **Sandbox -> Calling Policy Checker**, then open **`RAI-0004`** in **Cases -> AI Workspace** to show `ClassificationHistory`, policy provenance, and zero unauthorized compliance edits.
+> - **Scenario 4 (Contradictory Stakeholder Requirements)**: Open **`RAI-0011`** (resolved report-export contradiction) or **`RAI-0013`** (active unresolved `requirement_conflict` blocking PRD approval) in **Approvals & Conflicts** (side-by-side Stakeholder A vs Stakeholder B comparison) and **AI Workspace**; use **Switch Account** to demonstrate distinct `ops-manager`, `compliance-manager`, and `pm-lead` actions.
+> - **Scenario 5 (Failing Patch -> Rollback & Escalation)**: Open **`RAI-0005`** in **Cases -> AI Workspace -> Engineering Investigation** to show failed pytest output, automatic `rolled_back` status, and structured Escalation Package.
+> - **Interactive Browser Verification (Phase 5)**: Verified end-to-end against live FastAPI + SQLite (`backend/resolveai.db`) + Vite React UI at `1440x900` across Login (`pm-lead@resolveai.local`), Overview, Cases (`RAI-0003` diff + PR `#1`, `RAI-0005` failed test + rollback + escalation), PRDs (`RAI-0010`), Approvals & Conflicts (`RAI-0013` side-by-side Stakeholder A vs B + blocking notice), Engineering Tickets, Sandbox (`INR 14,50,000` defective baseline, ledger, logs, `19:05` calling check), Follow-ups, Knowledge, Audit & Activity, Switch Account (`viewer@resolveai.local` permission scoping), and Sign Out — **0 console errors and 0 failed HTTP (`>=400`) requests**.
+> - Full automated dataset evaluation across all 5 scenarios (`evaluations/`) is scheduled for **Phase 6**.
 
 ---
 

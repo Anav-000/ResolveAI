@@ -356,7 +356,7 @@ describe("ResolveAI Phase 1-4 Frontend", () => {
       ).toBeInTheDocument();
       expect(screen.getByText("search_knowledge")).toBeInTheDocument();
       expect(screen.getByText("Affects daily collection KPI card.")).toBeInTheDocument();
-      expect(screen.getByText("awaiting_user")).toBeInTheDocument();
+      expect(screen.getAllByText("awaiting_user").length).toBeGreaterThanOrEqual(1);
     });
 
     // Switch to Cases page and verify listing
@@ -771,8 +771,8 @@ describe("ResolveAI Phase 1-4 Frontend", () => {
       expect(screen.getAllByText(/sandbox_pytest_reports/i).length).toBeGreaterThanOrEqual(1);
     });
 
-    // Open Engineering Sandbox page
-    fireEvent.click(within(nav).getByRole("button", { name: /Engineering Sandbox/i }));
+    // Open Sandbox page
+    fireEvent.click(within(nav).getByRole("button", { name: /^Sandbox$/i }));
     await waitFor(() => {
       expect(screen.getByText("INR 1450000.00")).toBeInTheDocument();
       expect(screen.getByText("INR 240000.00")).toBeInTheDocument();
@@ -1160,7 +1160,7 @@ describe("ResolveAI Phase 1-4 Frontend", () => {
               email: "ops-manager@resolveai.local",
               display_name: "Operations Manager (Demo)",
               role: "ops_stakeholder",
-              password_hint: "ResolveAI!Demo2026",
+              demo_password_hint: "Configured via DEMO_ACCOUNT_PASSWORD",
             },
           ],
         });
@@ -1201,6 +1201,13 @@ describe("ResolveAI Phase 1-4 Frontend", () => {
     });
 
     fireEvent.click(screen.getByText("Operations Manager (Demo)"));
+    await waitFor(() => {
+      expect(screen.getByLabelText(/Email Address/i)).toHaveValue("ops-manager@resolveai.local");
+    });
+    fireEvent.change(screen.getByLabelText(/^Password$/i), {
+      target: { value: "ResolveAI!Demo2026" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Sign In$/i }));
 
     await waitFor(() => {
       expect(screen.getByText(/ops-manager@resolveai\.local • ops_stakeholder/i)).toBeInTheDocument();
@@ -1367,8 +1374,8 @@ describe("ResolveAI Phase 1-4 Frontend", () => {
       expect(screen.queryByRole("button", { name: /Evaluate Due Follow-ups/i })).not.toBeInTheDocument();
     });
 
-    // Viewer opens Knowledge Base -> inspects immutable versions, resolution buttons hidden
-    fireEvent.click(within(nav).getByRole("button", { name: /Knowledge Base/i }));
+    // Viewer opens Knowledge -> inspects immutable versions, resolution buttons hidden
+    fireEvent.click(within(nav).getByRole("button", { name: /^Knowledge$/i }));
     await waitFor(() => {
       expect(screen.getByText("Outbound Calling Policy")).toBeInTheDocument();
     });
@@ -1383,6 +1390,82 @@ describe("ResolveAI Phase 1-4 Frontend", () => {
     await waitFor(() => {
       expect(screen.getByText("auth.login_success")).toBeInTheDocument();
       expect(screen.getByText(/12,000 tok/i)).toBeInTheDocument();
+    });
+  });
+
+  it("renders grouped navigation, ResolveAI tagline, markdown AI output, and Switch Account auth flow", async () => {
+    authenticateMockUser();
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/auth/me")) {
+        return jsonResponse(PM_TEST_USER);
+      }
+      if (url.endsWith("/api/v1/auth/demo-accounts")) {
+        return jsonResponse({
+          demo_auth_enabled: true,
+          accounts: [
+            {
+              email: "compliance-manager@resolveai.local",
+              display_name: "Compliance Manager (Demo)",
+              role: "compliance_stakeholder",
+              demo_password_hint: "Configured via DEMO_ACCOUNT_PASSWORD",
+            },
+          ],
+        });
+      }
+      if (url.endsWith("/api/v1/auth/logout")) {
+        return jsonResponse({ logged_out: true });
+      }
+      if (url.endsWith("/api/v1/auth/login") && init?.method === "POST") {
+        return jsonResponse({
+          access_token: "switched-jwt",
+          token_type: "bearer",
+          expires_at: "2026-12-13T00:00:00Z",
+          user: {
+            ...PM_TEST_USER,
+            email: "compliance-manager@resolveai.local",
+            display_name: "Compliance Manager (Demo)",
+            role: "compliance_stakeholder",
+          },
+        });
+      }
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "test",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+    const nav = await screen.findByRole("navigation", { name: "Primary Navigation" });
+    expect(within(nav).getByText("Operations")).toBeInTheDocument();
+    expect(within(nav).getByText("Product and Engineering")).toBeInTheDocument();
+    expect(within(nav).getByText("Governance")).toBeInTheDocument();
+    expect(
+      screen.getByText("From ambiguous requests to verified outcomes.")
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Switch Account/i }));
+    await waitFor(() => {
+      expect(screen.getByText("Switch Authenticated Stakeholder")).toBeInTheDocument();
+    });
+    fireEvent.change(screen.getByLabelText(/Account Password/i), {
+      target: { value: "ResolveAI!Demo2026" },
+    });
+    fireEvent.click(screen.getByText(/Compliance Manager \(Demo\)/i));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText(/compliance-manager@resolveai\.local • compliance_stakeholder/i)
+      ).toBeInTheDocument();
     });
   });
 });

@@ -1,5 +1,4 @@
-import { getApiBaseUrl } from "./healthApi";
-import type { ApiEnvelope } from "../types/api";
+import { requestApi } from "./casesApi";
 
 export interface SandboxHealth {
   status: string;
@@ -65,19 +64,7 @@ export interface SandboxLogEntry {
 }
 
 async function fetchSandbox<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`${getApiBaseUrl()}${path}`, {
-    ...init,
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-      ...(init?.headers ?? {}),
-    },
-  });
-  const body = (await res.json()) as ApiEnvelope<T>;
-  if (!res.ok || body.status === "error" || body.data === null) {
-    throw new Error(body.error?.message ?? `Sandbox request failed (${res.status})`);
-  }
-  return body.data;
+  return requestApi<T>(path, init);
 }
 
 export function fetchSandboxHealth(): Promise<SandboxHealth> {

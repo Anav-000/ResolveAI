@@ -40,74 +40,79 @@ export function AuditPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">
+          <h2 className="text-lg font-semibold text-slate-900">
             Audit Trail &amp; Platform Observability
           </h2>
-          <p className="text-xs text-slate-400">
-            Database-derived execution telemetry, security decisions, approvals, and state transitions.
+          <p className="text-xs text-slate-500">
+            Database-derived execution telemetry, security decisions, approvals, and state
+            transitions.
           </p>
         </div>
         <button
           type="button"
           onClick={() => void load()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </button>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+        >
           {error}
         </div>
       )}
 
-      {summary && (
+      {summary && summary.total_cases !== undefined && (
         <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
-            <p className="text-slate-400">Agent Runs</p>
-            <p className="mt-1 text-xl font-semibold text-slate-100">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs">
+            <p className="text-slate-500">Agent Runs</p>
+            <p className="mt-1 text-xl font-bold text-slate-900">
               {summary.agent_runs_completed} / {summary.agent_runs_total}
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[11px] text-slate-500">
               {summary.agent_runs_failed} failed • {summary.tool_executions_total} tool calls
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
-            <p className="text-slate-400">Token &amp; Latency Telemetry</p>
-            <p className="mt-1 text-xl font-semibold text-slate-100">
-              {summary.total_tokens_consumed.toLocaleString()} tok
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs">
+            <p className="text-slate-500">Token &amp; Latency Telemetry</p>
+            <p className="mt-1 text-xl font-bold text-slate-900">
+              {(summary.total_tokens_consumed ?? 0).toLocaleString()} tok
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[11px] text-slate-500">
               Avg latency: {summary.avg_provider_latency_ms ?? "N/A"} ms
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
-            <p className="text-slate-400">Governance &amp; Patches</p>
-            <p className="mt-1 text-xl font-semibold text-slate-100">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs">
+            <p className="text-slate-500">Governance &amp; Patches</p>
+            <p className="mt-1 text-xl font-bold text-slate-900">
               {summary.open_conflicts} conflicts • {summary.pending_approvals} approvals
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
+            <p className="mt-0.5 text-[11px] text-slate-500">
               Patches: {summary.patches_passed} passed / {summary.patches_failed} rolled back
             </p>
           </div>
-          <div className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 text-xs">
-            <p className="text-slate-400">Ownership &amp; Follow-ups</p>
-            <p className="mt-1 text-xl font-semibold text-slate-100">
+          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs">
+            <p className="text-slate-500">Ownership &amp; Follow-ups</p>
+            <p className="mt-1 text-xl font-bold text-slate-900">
               {summary.open_tickets} open tickets ({summary.blocked_tickets} blocked)
             </p>
-            <p className="mt-0.5 text-[11px] text-slate-400">
-              {summary.overdue_follow_ups} overdue follow-ups • {summary.disputed_knowledge} disputed KB
+            <p className="mt-0.5 text-[11px] text-slate-500">
+              {summary.overdue_follow_ups} overdue follow-ups • {summary.disputed_knowledge}{" "}
+              disputed KB
             </p>
           </div>
         </section>
       )}
 
-      <section className="space-y-3 rounded-xl border border-slate-800 bg-slate-900/70 p-4">
+      <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-200">
-            <ShieldAlert className="h-4 w-4 text-indigo-400" />
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+            <ShieldAlert className="h-4 w-4 text-indigo-600" />
             Persisted Audit Log ({events.length})
           </h3>
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -116,19 +121,19 @@ export function AuditPage() {
               value={actionFilter}
               onChange={(e) => setActionFilter(e.target.value)}
               placeholder="Filter action (e.g. auth, ticket)"
-              className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-slate-900"
             />
             <input
               type="text"
               value={entityFilter}
               onChange={(e) => setEntityFilter(e.target.value)}
               placeholder="Filter entity type"
-              className="rounded border border-slate-700 bg-slate-950 px-2.5 py-1 text-slate-100"
+              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-slate-900"
             />
             <button
               type="button"
               onClick={() => void load()}
-              className="rounded bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-500"
+              className="rounded-lg bg-indigo-600 px-3 py-1 font-medium text-white hover:bg-indigo-700"
             >
               Apply
             </button>
@@ -136,27 +141,28 @@ export function AuditPage() {
         </div>
 
         {loading ? (
-          <p className="text-xs text-slate-400">Loading audit events...</p>
+          <p className="text-xs text-slate-500">Loading audit events...</p>
         ) : events.length === 0 ? (
-          <p className="text-xs text-slate-400">No audit events recorded yet.</p>
+          <p className="text-xs text-slate-500">No audit events recorded yet.</p>
         ) : (
           <div className="space-y-2 max-h-[34rem] overflow-y-auto pr-1">
             {events.map((ev) => (
               <div
                 key={ev.id}
-                className="rounded-lg border border-slate-800 bg-slate-950/60 p-3 text-xs space-y-1"
+                className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 text-xs space-y-1"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-mono font-semibold text-indigo-300">
-                    <Activity className="h-3 w-3" />
+                  <span className="flex items-center gap-1.5 font-mono font-bold text-indigo-700">
+                    <Activity className="h-3.5 w-3.5" />
                     {ev.action}
                   </span>
-                  <span className="text-[11px] text-slate-400">
+                  <span className="text-[11px] text-slate-500">
                     {new Date(ev.created_at).toLocaleString()}
                   </span>
                 </div>
-                <p className="text-slate-300">
-                  Actor: <span className="font-mono">{ev.actor_identity ?? "system"}</span> • Entity:{" "}
+                <p className="text-slate-700">
+                  Actor: <span className="font-mono font-medium">{ev.actor_identity ?? "system"}</span>{" "}
+                  • Entity:{" "}
                   <span className="font-mono">
                     {ev.entity_type}:{ev.entity_id ?? "-"}
                   </span>
@@ -168,7 +174,7 @@ export function AuditPage() {
                   )}
                 </p>
                 {ev.details && Object.keys(ev.details).length > 0 && (
-                  <pre className="overflow-x-auto rounded bg-slate-900/90 p-2 text-[11px] text-slate-400">
+                  <pre className="overflow-x-auto rounded border border-slate-200 bg-white p-2 font-mono text-[11px] text-slate-600">
                     {JSON.stringify(ev.details)}
                   </pre>
                 )}

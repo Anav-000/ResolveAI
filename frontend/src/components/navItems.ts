@@ -1,91 +1,109 @@
-import type { NavItem } from "../types/api";
+import type { NavGroupId, NavItem } from "../types/api";
+
+export const NAV_GROUP_LABELS: Record<NavGroupId, string> = {
+  operations: "Operations",
+  product_engineering: "Product and Engineering",
+  governance: "Governance",
+};
 
 export const NAV_ITEMS: NavItem[] = [
   {
     id: "overview",
-    label: "Platform Overview",
+    label: "Overview",
+    group: "operations",
     phase: "Phase 0",
     implemented: true,
-    description: "Live API, database, observability KPIs, and LLM provider diagnostics.",
+    description:
+      "Executive telemetry, live backend/database health, and pending governance summary.",
   },
   {
     id: "workspace",
     label: "AI Workspace",
+    group: "operations",
     phase: "Phase 1",
     implemented: true,
     description:
-      "Natural-language problem intake, follow-ups, evidence-backed classification, resolution validation, and traces.",
+      "Natural-language problem intake, contextual reasoning, evidence inspection, tool traces, and human review.",
   },
   {
     id: "cases",
     label: "Cases",
+    group: "operations",
     phase: "Phase 1",
     implemented: true,
     description:
-      "Browse persisted cases, inspect workflow states and classifications, and resume conversations.",
-  },
-  {
-    id: "sandbox",
-    label: "Engineering Sandbox",
-    phase: "Phase 2",
-    implemented: true,
-    description:
-      "Fictional collection dashboard, payment ledger, 7 PM calling eligibility policy checker, logs, and safe reset.",
+      "Searchable ledger of persisted cases, workflow states, and conversation restoration.",
   },
   {
     id: "prds",
     label: "PRDs",
+    group: "product_engineering",
     phase: "Phase 3",
     implemented: true,
     description:
-      "Immutable PRD versions, alternatives, acceptance criteria, and measurable success metrics.",
+      "Structured 23-section PRD versions, alternatives evaluated, acceptance criteria, and measurable targets.",
   },
   {
     id: "approvals",
     label: "Approvals & Conflicts",
+    group: "product_engineering",
     phase: "Phase 3",
     implemented: true,
     description:
-      "Stakeholder approval gates, conflict resolution, and versioned decision history.",
+      "Side-by-side stakeholder contradiction comparison, approval gates, and decision provenance.",
   },
   {
     id: "tickets",
     label: "Engineering Tickets",
+    group: "product_engineering",
     phase: "Phase 4",
     implemented: true,
     description:
-      "Ticket ownership, internal assignments, dependencies, blockers, and validated completion lifecycle.",
+      "Assigned internal engineering tasks with dependency checks, blockers, and verified completion evidence.",
+  },
+  {
+    id: "sandbox",
+    label: "Sandbox",
+    group: "product_engineering",
+    phase: "Phase 2",
+    implemented: true,
+    description:
+      "Fictional collection app baseline, payment records, 7 PM calling policy checker, structured logs, and reset.",
   },
   {
     id: "followups",
-    label: "Follow-ups & Inbox",
+    label: "Follow-ups",
+    group: "governance",
     phase: "Phase 4",
     implemented: true,
     description:
-      "Scheduled stakeholder reminders, overdue escalations, and persistent in-app notification inbox.",
+      "Scheduled stakeholder reminders, bounded escalation tracking, and persistent in-app notifications.",
   },
   {
     id: "knowledge",
-    label: "Knowledge Base",
+    label: "Knowledge",
+    group: "governance",
     phase: "Phase 4",
     implemented: true,
     description:
-      "Immutable knowledge versions, disputed policy resolution, and continuous learning from resolved cases.",
+      "Immutable policy/doc versions, disputed knowledge governance, and reviewed continuous learning.",
   },
   {
     id: "audit",
-    label: "Audit & Observability",
+    label: "Audit & Activity",
+    group: "governance",
     phase: "Phase 4",
     implemented: true,
     description:
-      "Database-derived telemetry, actor audit trails, security denials, and secret-redacted governance events.",
+      "Chronological secret-redacted actor audit trail and database-derived AI operational telemetry.",
   },
   {
     id: "evaluations",
     label: "Evaluations",
+    group: "governance",
     phase: "Phase 6",
     implemented: false,
     description:
-      "Automated scenario acceptance suites and cross-model regression benchmarking.",
+      "Automated 5-scenario behavioral evaluation suite and cross-run regression benchmarks.",
   },
 ];

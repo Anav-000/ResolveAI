@@ -537,7 +537,8 @@ export interface DemoAccountInfo {
   email: string;
   display_name: string;
   role: string;
-  password_hint: string;
+  demo_password_hint?: string;
+  password_hint?: string;
 }
 
 export interface DemoAccountsResponse {
@@ -708,9 +709,12 @@ export type NavSectionId =
   | "audit"
   | "evaluations";
 
+export type NavGroupId = "operations" | "product_engineering" | "governance";
+
 export interface NavItem {
   id: NavSectionId;
   label: string;
+  group: NavGroupId;
   phase: string;
   implemented: boolean;
   description: string;

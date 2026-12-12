@@ -23,6 +23,7 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
   const [tickets, setTickets] = useState<EngineeringTicketData[]>([]);
   const [actors, setActors] = useState<TrustedActorProfile[]>([]);
   const [selectedDetail, setSelectedDetail] = useState<TicketDetailData | null>(null);
+  const [statusFilter, setStatusFilter] = useState<string>("all");
   const [loading, setLoading] = useState<boolean>(true);
   const [busy, setBusy] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +84,8 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
         status,
         reason: note || `Moved to ${status} by ${currentUser.email}`,
         completion_evidence: ev || undefined,
-        blocker_info: status === "blocked" ? note || "Awaiting dependency or clarification" : undefined,
+        blocker_info:
+          status === "blocked" ? note || "Awaiting dependency or clarification" : undefined,
       });
       await load();
       if (selectedDetail?.ticket_id === ticketId) {
@@ -115,72 +117,123 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
     }
   }
 
+  const visibleTickets =
+    statusFilter === "all" ? tickets : tickets.filter((t) => t.status === statusFilter);
+
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">
+          <h2 className="text-lg font-semibold text-slate-900">
             Engineering Tickets &amp; Ownership Lifecycle
           </h2>
-          <p className="text-xs text-slate-400">
-            Internal engineering tasks bound to approved PRDs with dependency and completion evidence gates.
+          <p className="text-xs text-slate-500">
+            Internal engineering tasks bound to approved PRDs with dependency and completion evidence
+            gates.
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs text-slate-200 hover:bg-slate-800"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <select
+            aria-label="Filter tickets by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+          >
+            <option value="all">All Statuses ({tickets.length})</option>
+            <option value="open">Open</option>
+            <option value="assigned">Assigned</option>
+            <option value="in_progress">In Progress</option>
+            <option value="blocked">Blocked</option>
+            <option value="in_review">In Review</option>
+            <option value="completed">Completed</option>
+          </select>
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {error && (
-        <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-3 text-xs text-rose-200">
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700"
+        >
           {error}
         </div>
       )}
 
       {loading ? (
-        <p className="text-xs text-slate-400">Loading engineering tickets...</p>
-      ) : tickets.length === 0 ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-900/60 p-6 text-center text-sm text-slate-400">
-          No engineering tickets generated yet. Approve a PRD version first to unlock ticket generation.
+        <p className="text-xs text-slate-500">Loading engineering tickets...</p>
+      ) : visibleTickets.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+          No engineering tickets match this filter. Approve a PRD version first to unlock ticket
+          generation.
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          {tickets.map((t) => (
+          {visibleTickets.map((t) => (
             <div
               key={t.id}
-              className="rounded-xl border border-slate-800 bg-slate-900/70 p-4 space-y-2.5 text-xs"
+              className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs space-y-2.5 text-xs"
             >
-              <div className="flex items-center justify-between">
-                <span className="flex items-center gap-1.5 font-mono font-semibold text-indigo-300">
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5 font-mono font-bold text-indigo-700">
                   <Ticket className="h-3.5 w-3.5" />
                   {t.ticket_key}
                 </span>
-                <span className="rounded bg-slate-800 px-2 py-0.5 uppercase text-slate-200">
+                <span className="rounded border border-slate-200 bg-slate-50 px-2 py-0.5 uppercase font-semibold text-slate-700">
                   {t.priority} • {t.status}
                 </span>
               </div>
-              <h3 className="text-sm font-semibold text-slate-100">{t.title}</h3>
-              <p className="text-slate-300">{t.description}</p>
-              <p className="text-slate-400">
-                <span className="font-medium text-slate-300">Owner:</span>{" "}
-                {t.owner_identity ?? "Unassigned"} •{" "}
-                <span className="font-medium text-slate-300">Scope:</span> {t.scope}
-              </p>
+              <h3 className="text-sm font-semibold text-slate-900">{t.title}</h3>
+              <p className="text-slate-700">{t.description}</p>
+              <div className="grid gap-1 text-[11px] text-slate-600 sm:grid-cols-2">
+                <p>
+                  <span className="font-semibold text-slate-800">Owner:</span>{" "}
+                  {t.owner_identity ?? "Unassigned"}
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800">PRD Ref:</span>{" "}
+                  <span className="font-mono">{t.prd_version_id.slice(0, 8)}</span>
+                </p>
+                <p>
+                  <span className="font-semibold text-slate-800">Scope:</span> {t.scope}
+                </p>
+                {t.due_at && (
+                  <p>
+                    <span className="font-semibold text-slate-800">Due:</span>{" "}
+                    {new Date(t.due_at).toLocaleDateString()}
+                  </p>
+                )}
+              </div>
+
+              {t.dependencies.length > 0 && (
+                <p className="text-[11px] text-slate-600">
+                  <span className="font-semibold text-slate-800">Dependencies:</span>{" "}
+                  {t.dependencies.join(", ")}
+                </p>
+              )}
 
               {t.blocker_info && (
-                <div className="rounded border border-rose-500/30 bg-rose-950/20 p-2 text-rose-200">
+                <div className="rounded-lg border border-rose-200 bg-rose-50 p-2 text-rose-800">
                   Blocker: {t.blocker_info}
                 </div>
               )}
 
+              {t.completion_evidence && (
+                <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-2 text-emerald-800">
+                  Completion Evidence: {t.completion_evidence}
+                </div>
+              )}
+
               <div>
-                <p className="font-medium text-slate-300">Acceptance Criteria:</p>
-                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-400">
+                <p className="font-semibold text-slate-800">Acceptance Criteria:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600">
                   {t.acceptance_criteria.map((ac, i) => (
                     <li key={i}>{ac}</li>
                   ))}
@@ -188,10 +241,10 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
               </div>
 
               {t.progress_notes && t.progress_notes.length > 0 && (
-                <div className="rounded border border-slate-800 bg-slate-950/50 p-2 space-y-1">
-                  <p className="font-medium text-slate-300">Latest Progress:</p>
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-2 space-y-1">
+                  <p className="font-semibold text-slate-700">Latest Progress:</p>
                   {t.progress_notes.slice(-2).map((pn, i) => (
-                    <p key={i} className="text-[11px] text-slate-400">
+                    <p key={i} className="text-[11px] text-slate-600">
                       [{pn.author_identity}] {pn.note}
                     </p>
                   ))}
@@ -206,7 +259,7 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
                     onChange={(e) =>
                       setAssigneeByTicket((prev) => ({ ...prev, [t.id]: e.target.value }))
                     }
-                    className="flex-1 rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-200"
+                    className="flex-1 rounded-lg border border-slate-300 bg-white px-2 py-1 text-slate-800"
                   >
                     <option value="">Select internal owner...</option>
                     {actors.map((a) => (
@@ -219,7 +272,7 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
                     type="button"
                     disabled={busy || !(assigneeByTicket[t.id] ?? "")}
                     onClick={() => void handleAssign(t.id)}
-                    className="inline-flex items-center gap-1 rounded bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-500 disabled:opacity-50"
+                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-white hover:bg-indigo-700 disabled:opacity-50"
                   >
                     <UserCheck className="h-3 w-3" /> Assign
                   </button>
@@ -227,7 +280,7 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
               )}
 
               {canUpdate && (
-                <div className="space-y-1.5 border-t border-slate-800 pt-2">
+                <div className="space-y-1.5 border-t border-slate-100 pt-2">
                   <input
                     type="text"
                     value={noteByTicket[t.id] ?? ""}
@@ -235,7 +288,7 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
                       setNoteByTicket((prev) => ({ ...prev, [t.id]: e.target.value }))
                     }
                     placeholder="Progress note / transition reason / blocker detail..."
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-slate-900"
                   />
                   <input
                     type="text"
@@ -244,14 +297,14 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
                       setEvidenceByTicket((prev) => ({ ...prev, [t.id]: e.target.value }))
                     }
                     placeholder="Completion evidence (required to mark completed)..."
-                    className="w-full rounded border border-slate-700 bg-slate-950 px-2 py-1 text-slate-100"
+                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1 text-slate-900"
                   />
                   <div className="flex flex-wrap gap-1.5">
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => void handleAddNote(t.id)}
-                      className="rounded border border-slate-700 bg-slate-800 px-2 py-1 text-slate-200 hover:bg-slate-700"
+                      className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-slate-700 hover:bg-slate-100"
                     >
                       Save Note
                     </button>
@@ -261,7 +314,7 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
                         type="button"
                         disabled={busy}
                         onClick={() => void handleTransition(t.id, st)}
-                        className="rounded border border-indigo-500/30 bg-indigo-500/10 px-2 py-1 text-indigo-200 hover:bg-indigo-500/20"
+                        className="rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-medium text-indigo-700 hover:bg-indigo-100"
                       >
                         → {st}
                       </button>
@@ -270,18 +323,18 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
                 </div>
               )}
 
-              <div className="flex items-center justify-between border-t border-slate-800 pt-2 text-[11px] text-slate-400">
+              <div className="flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-500">
                 <button
                   type="button"
                   onClick={() => void getTicketDetail(t.id).then(setSelectedDetail)}
-                  className="text-slate-300 hover:underline"
+                  className="font-medium text-slate-700 hover:underline"
                 >
                   Inspect History
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenCase(t.case_id)}
-                  className="inline-flex items-center gap-1 font-medium text-indigo-300 hover:text-indigo-200"
+                  className="inline-flex items-center gap-1 font-medium text-indigo-700 hover:text-indigo-900"
                 >
                   Open Case <ArrowRight className="h-3 w-3" />
                 </button>
@@ -292,23 +345,26 @@ export function TicketsPage({ currentUser, onOpenCase }: TicketsPageProps) {
       )}
 
       {selectedDetail && (
-        <section className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 text-xs space-y-2">
+        <section className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs text-xs space-y-2">
           <div className="flex items-center justify-between">
-            <h3 className="font-semibold text-slate-100">
+            <h3 className="font-semibold text-slate-900">
               {selectedDetail.ticket_key} Lifecycle History
             </h3>
             <button
               type="button"
               onClick={() => setSelectedDetail(null)}
-              className="text-slate-400 hover:text-slate-200"
+              className="text-slate-500 hover:text-slate-900"
             >
               Close
             </button>
           </div>
           <div className="space-y-1.5">
             {selectedDetail.history.map((h) => (
-              <div key={h.id} className="rounded bg-slate-950/70 px-3 py-1.5 text-slate-300">
-                <span className="font-mono text-indigo-300">
+              <div
+                key={h.id}
+                className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-slate-700"
+              >
+                <span className="font-mono font-semibold text-indigo-700">
                   {h.from_status ?? "created"} → {h.to_status}
                 </span>{" "}
                 by {h.changed_by_identity} — {h.reason ?? "No reason"}

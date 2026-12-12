@@ -37,7 +37,7 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | ID | Requirement | Target Phase | Verification Criteria |
 | :--- | :--- | :--- | :--- |
 | **TE-01** | Modular monolith with FastAPI, SQLAlchemy 2.x, SQLite, Alembic, Pydantic v2 | Phase 0 | Verified app startup, Alembic migration, and `pytest` foundation suite |
-| **TE-02** | React, TypeScript, Vite, Tailwind CSS, ESLint, Vitest | Phase 0 & 5 | Verified `npm run lint`, `typecheck`, `test`, `build`, and live UI health view |
+| **TE-02** | React, TypeScript, Vite, Tailwind CSS, ESLint, Vitest | Phase 0 & 5 (**Done**) | Enterprise light UI theme, grouped nav, Markdown/DiffViewer, `typecheck`, `lint`, `9/9 Vitest`, `vite build` |
 | **TE-03** | Gemini API via configurable provider abstraction; safe failure when unavailable | Phase 1 (**Done**) | `GeminiProvider` (`gemini-3.5-flash-lite`) live + timeout/rate-limit/invalid-response tests |
 | **TE-04** | Custom lightweight tool-calling agent with bounded loops, latency, and token tracking | Phase 1 (**Done**) | Iteration/duplicate-call guard tests + live `AgentRun` latency/token persistence |
 | **TE-05** | Typed, validated tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | Phase 2 (**Done**) | Traversal, absolute path, symlink, AST import, and immutable test negative tests |
