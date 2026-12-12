@@ -2,9 +2,10 @@
 
 All five scenarios act as end-to-end acceptance tests for ResolveAI's general-purpose reasoning and tool-use architecture. No keyword-based scenario routing or hardcoded AI responses are permitted.
 
-> **Phase 2 Status Note**:
-> - **Scenario 1** (Dashboard bug -> investigation -> patch -> real pytest -> Git branch -> human approval), **Scenario 3** (seeded incorrect BUG -> policy/calling evidence -> `configuration_operational` reclassification), and **Scenario 5** (controlled fault injection -> failed pytest -> automatic rollback -> bounded retry -> escalation) are now implemented and verified live with `gemini-3.5-flash-lite` (remote GitHub PR creation remains pending repository credentials).
-> - **Scenario 2** (full PRD/tickets) and **Scenario 4** (stakeholder requirement conflicts) are scheduled for **Phase 3**, and full behavioural dataset evaluation for **Phase 6**.
+> **Phase 3 Status Note**:
+> - **Scenarios 1, 3, and 5** (Engineering sandbox, policy reclassification, hardened Docker isolation, remote GitHub PR `#1` on `Anav-000/ResolveAI-Sandbox`, and fault-injected rollback/retry/escalation) were verified in Phase 2 + Integration Corrections.
+> - **Scenario 2** (`RAI-0010`: *"We need AI to improve agent productivity."* -> dynamic challenge -> synthetic baseline clarification -> PRD v1/v2 -> approval -> `ENG-RAI-0010-01..03`) and **Scenario 4** (`RAI-0011`: Ops Manager vs Compliance Manager report export contradiction -> `409 UNRESOLVED_REQUIREMENT_CONFLICT` approval block -> conflict resolved -> PRD v3 approved -> `ENG-RAI-0011-01..02`), plus an **unseen SMS frequency contradiction** (`RAI-0013`), are implemented and verified live with `gemini-3.5-flash-lite`.
+> - Full automated dataset evaluation across all 5 scenarios (`evaluations/`) is scheduled for **Phase 6**.
 
 ---
 

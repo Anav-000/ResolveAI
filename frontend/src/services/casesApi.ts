@@ -10,16 +10,40 @@ import type {
   ProviderStatusData,
 } from "../types/api";
 
-async function requestApi<T>(
+const ACTOR_STORAGE_KEY = "resolveai_active_actor";
+
+export function getActiveActorEmail(): string | null {
+  try {
+    return window.sessionStorage.getItem(ACTOR_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setActiveActorEmail(email: string | null): void {
+  try {
+    if (email && email.trim()) {
+      window.sessionStorage.setItem(ACTOR_STORAGE_KEY, email.trim());
+    } else {
+      window.sessionStorage.removeItem(ACTOR_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage unavailability in non-browser test runners
+  }
+}
+
+export async function requestApi<T>(
   path: string,
   options?: RequestInit
 ): Promise<T> {
   const url = `${getApiBaseUrl()}${path}`;
+  const activeActor = getActiveActorEmail();
   const response = await fetch(url, {
     ...options,
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
+      ...(activeActor ? { "X-ResolveAI-Actor": activeActor } : {}),
       ...(options?.headers ?? {}),
     },
   });

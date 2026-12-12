@@ -48,3 +48,12 @@
   3. Reduce token overhead cleanly by compacting stale `role="tool"` turns beyond the latest 2 while preserving `role="model"` (`raw_provider_payload` / Gemini `thought_signature`), bounding tool preview sizes (full data persisted in DB), stripping Pydantic JSON Schema `"title"` keys, scoping context tools out of engineering turns, and enforcing `AGENT_MAX_TOKENS_PER_RUN=100000` with resumable saved state.
 - **Rejected**: Leaving host subprocess fallback enabled by default, claiming AST validation is isolation, or dropping model `thought_signature` payloads during history trimming.
 
+## ADR-010: Server-Validated Multi-Stakeholder Identity Header & Immutable Version-Bound PRD Approvals
+- **Status**: Accepted (Phase 3)
+- **Context**: Phase 3 scenarios require multiple stakeholders (`ops-manager`, `compliance-manager`, `pm-lead`) collaborating on the same case with strict RBAC and conflict preservation while Phase 4 full JWT/OAuth auth is not yet implemented.
+- **Selected Approach**:
+  1. `resolve_actor_from_header()` reads an optional `X-ResolveAI-Actor` email header and verifies it strictly against active `users` + `roles` rows seeded server-side (`UNAUTHORISED_ACTOR` on unknown/inactive actors, falling back to `get_trusted_actor()` when omitted). Client request bodies can never supply roles.
+  2. `PRDVersion` rows are append-only (`UniqueConstraint("requirement_id", "version_number")`). Any material revision automatically marks prior `pending`/`approved` `Approval` records `invalidated`, blocking stale approvals (`STALE_PRD_VERSION`) and requiring fresh sign-off.
+  3. Engineering tickets enforce `UniqueConstraint("prd_version_id", "idempotency_hash")` and require `approval_status == "approved"` plus zero unresolved material conflicts before creation.
+- **Rejected**: Accepting client-specified role fields in JSON bodies, mutating existing `PRDVersion` content in place, or allowing the LLM to approve PRDs or overwrite agreed `RequirementDecision` records.
+

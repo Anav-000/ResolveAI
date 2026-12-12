@@ -79,11 +79,11 @@ describe("ResolveAI Phase 1 Frontend", () => {
     });
 
     const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
-    fireEvent.click(within(nav).getByRole("button", { name: /PRDs & Approvals/i }));
+    fireEvent.click(within(nav).getByRole("button", { name: /Knowledge & Follow-ups/i }));
 
     await waitFor(() => {
       expect(
-        screen.getByText(/Not Yet Implemented — Scheduled for Phase 3/i)
+        screen.getByText(/Not Yet Implemented — Scheduled for Phase 4/i)
       ).toBeInTheDocument();
     });
   });
@@ -698,6 +698,372 @@ describe("ResolveAI Phase 1 Frontend", () => {
     await waitFor(() => {
       expect(screen.getByText("INR 1450000.00")).toBeInTheDocument();
       expect(screen.getByText("INR 240000.00")).toBeInTheDocument();
+    });
+  });
+
+  it("renders Phase 3 PRD versions, resolves stakeholder conflict, approves PRD, and lists tickets", async () => {
+    let conflictResolved = false;
+    let prdApproved = false;
+
+    const samplePrdContent = {
+      executive_summary: "Role-gated CSV/JSON report export for collection reporting.",
+      business_problem: "Operations teams need downloadable reports without exposing agent PII.",
+      affected_users: ["Operations Manager", "Compliance Manager", "Collection Agents"],
+      current_workflow: "Users view summary JSON only via API without export.",
+      business_impact: "Eliminates manual spreadsheet copying.",
+      goals: ["Export filtered CSV collection reports cleanly"],
+      non_goals: ["Raw unmasked phone dump for all agents"],
+      existing_capabilities: ["GET /reports/collection summary endpoint"],
+      proposed_solution: "Role-gated CSV export endpoint with masked PII.",
+      alternative_solutions: [
+        {
+          option: "Manager-only report download with PII masking",
+          pros: ["Meets compliance rules"],
+          cons: ["Agents request extracts via supervisor"],
+          recommended: true,
+        },
+      ],
+      rationale_and_tradeoffs: "Balances auditability and speed.",
+      functional_requirements: ["GET /reports/collection/export?format=csv"],
+      non_functional_requirements: ["Max 50,000 rows synchronously"],
+      dependencies: ["Existing report service"],
+      constraints: ["PII masking enforced"],
+      edge_cases: ["Empty reporting date returns header-only CSV"],
+      risks: ["Unauthorized data exfiltration if role guard omitted"],
+      acceptance_criteria: [
+        {
+          id: "AC-1",
+          criterion: "Only authorized manager roles can download CSV collection reports",
+          verification_method: "Pytest RBAC integration test",
+        },
+      ],
+      success_metrics: [
+        {
+          name: "Report export latency",
+          value_or_target: "< 2s p95",
+          source_type: "proposed_target",
+          measurement_method: "API middleware duration",
+        },
+      ],
+      baseline_metrics: [
+        {
+          name: "Current manual copy time",
+          value_or_target: "unknown",
+          source_type: "unknown",
+          measurement_method: "Stakeholder confirmation pending",
+        },
+      ],
+      open_questions: [],
+      agreed_decisions: ["Only managers may download customer collection reports."],
+      evidence_references: ["ev-p1"],
+      unresolved_material_gaps: [],
+    };
+
+    const productCase = {
+      id: "case-prod",
+      reference_code: "RAI-0010",
+      title: "Customer collection report export",
+      original_request: "All agents should be able to download customer collection reports.",
+      requester_identity: "ops-manager@resolveai.local",
+      current_classification: "new_feature",
+      classification_subtype: null,
+      classification_provisional: false,
+      status: "requirement_conflict",
+      priority: "medium",
+      priority_justification: null,
+      context_summary: "Report export feature with access control conflict.",
+      established_facts: ["Ops requested export", "Compliance restricted to managers"],
+      missing_info: [],
+      assumptions_challenged: [],
+      human_review_reason: null,
+      duplicate_of_case_id: null,
+      version: 4,
+      active_run_id: null,
+      created_at: "2026-12-12T00:00:00Z",
+      updated_at: "2026-12-12T00:00:01Z",
+    };
+
+    const buildDetail = () => ({
+      case: {
+        ...productCase,
+        status: prdApproved
+          ? "prd_approved"
+          : conflictResolved
+            ? "awaiting_stakeholder_approval"
+            : "requirement_conflict",
+      },
+      active_conversation: {
+        id: "conv-prod",
+        case_id: "case-prod",
+        title: "Product Thread",
+        channel: "web",
+        created_by_identity: "ops-manager@resolveai.local",
+        is_active: true,
+        created_at: "2026-12-12T00:00:00Z",
+        updated_at: "2026-12-12T00:00:01Z",
+        messages: [
+          {
+            id: "pm1",
+            conversation_id: "conv-prod",
+            case_id: "case-prod",
+            sequence_number: 1,
+            role: "user",
+            author_identity: "ops-manager@resolveai.local",
+            content: "All agents should be able to download customer collection reports.",
+            metadata: null,
+            created_at: "2026-12-12T00:00:00Z",
+          },
+        ],
+      },
+      classification_history: [],
+      evidence: [],
+      agent_runs: [],
+      engineering_workspace: null,
+      engineering_investigation: null,
+      product_requirement: {
+        id: "req-1",
+        case_id: "case-prod",
+        title: "Collection Report Export",
+        business_objective: "Provide role-gated CSV exports.",
+        current_version_number: 2,
+        current_version_id: "prdv-2",
+        owner_identity: "pm-lead@resolveai.local",
+        stakeholder_identities: ["ops-manager@resolveai.local", "compliance-manager@resolveai.local"],
+        status: prdApproved ? "approved" : conflictResolved ? "awaiting_approval" : "conflict",
+        version: 3,
+        created_at: "2026-12-12T00:00:00Z",
+        updated_at: "2026-12-12T00:00:02Z",
+        prd_versions: [
+          {
+            id: "prdv-2",
+            requirement_id: "req-1",
+            case_id: "case-prod",
+            version_number: 2,
+            previous_version_id: "prdv-1",
+            content: samplePrdContent,
+            change_summary: "Updated RBAC per compliance review",
+            author_identity: "agent:pm-lead@resolveai.local",
+            supporting_evidence_ids: ["ev-p1"],
+            approval_status: prdApproved ? "approved" : "awaiting_approval",
+            has_unresolved_material_gaps: false,
+            created_at: "2026-12-12T00:00:02Z",
+          },
+          {
+            id: "prdv-1",
+            requirement_id: "req-1",
+            case_id: "case-prod",
+            version_number: 1,
+            previous_version_id: null,
+            content: samplePrdContent,
+            change_summary: "Initial draft",
+            author_identity: "agent:pm-lead@resolveai.local",
+            supporting_evidence_ids: ["ev-p1"],
+            approval_status: "superseded",
+            has_unresolved_material_gaps: false,
+            created_at: "2026-12-12T00:00:01Z",
+          },
+        ],
+        decisions: [
+          {
+            id: "dec-1",
+            requirement_id: "req-1",
+            case_id: "case-prod",
+            prd_version_id: "prdv-1",
+            statement: "All agents should be able to download customer collection reports.",
+            category: "access_control",
+            stakeholder_identity: "ops-manager@resolveai.local",
+            source_message_id: "pm1",
+            supporting_evidence_ids: [],
+            status: conflictResolved ? "superseded" : "agreed",
+            superseded_by_decision_id: conflictResolved ? "dec-2" : null,
+            created_at: "2026-12-12T00:00:01Z",
+          },
+        ],
+        conflicts: [
+          {
+            id: "conf-1",
+            requirement_id: "req-1",
+            prd_version_id: "prdv-1",
+            case_id: "case-prod",
+            existing_decision_id: "dec-1",
+            existing_statement: "All agents should be able to download customer collection reports.",
+            conflicting_statement: "Only managers should be allowed to download customer collection reports.",
+            stakeholder_a_identity: "ops-manager@resolveai.local",
+            stakeholder_b_identity: "compliance-manager@resolveai.local",
+            source_message_a_id: "pm1",
+            source_message_b_id: null,
+            explanation: "Direct access-control contradiction between agent-wide and manager-only download.",
+            business_implications: "PII exposure risk vs operational friction.",
+            technical_implications: "RBAC guard required on export endpoint.",
+            resolution_options: ["Manager-only download", "Agent download with masked PII"],
+            severity: "material",
+            resolution_status: conflictResolved ? "resolved" : "unresolved",
+            approved_resolution: conflictResolved ? "Manager-only download approved." : null,
+            resolution_author_identity: conflictResolved ? "pm-lead@resolveai.local" : null,
+            resolved_at: conflictResolved ? "2026-12-12T00:05:00Z" : null,
+            created_at: "2026-12-12T00:01:00Z",
+          },
+        ],
+        approvals: [],
+        tickets: [
+          {
+            id: "tkt-1",
+            case_id: "case-prod",
+            requirement_id: "req-1",
+            prd_version_id: "prdv-2",
+            ticket_key: "ENG-RAI-0010-01",
+            title: "Implement role-gated CSV export endpoint",
+            description: "Add GET /reports/collection/export gated to manager roles.",
+            scope: "sandbox/collection_app/services/reports.py",
+            acceptance_criteria: ["Manager downloads succeed; agent role returns 403"],
+            dependencies: ["Report service"],
+            edge_cases: ["Empty date range"],
+            priority: "high",
+            assigned_role: "unassigned_engineering_queue",
+            status: "ready",
+            blocker_info: null,
+            created_at: "2026-12-12T00:06:00Z",
+            updated_at: "2026-12-12T00:06:00Z",
+          },
+        ],
+      },
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/v1/health/live")) {
+        return jsonResponse({ status: "alive", service: "ResolveAI", version: "0.1.0", environment: "test" });
+      }
+      if (url.endsWith("/api/v1/health/ready")) {
+        return jsonResponse({
+          status: "ready",
+          service: "ResolveAI",
+          version: "0.1.0",
+          environment: "test",
+          database: { connected: true, dialect: "sqlite", latency_ms: 1.0, error: null },
+        });
+      }
+      if (url.includes("/api/v1/provider/status")) {
+        return jsonResponse({
+          provider: "gemini",
+          model: "gemini-3.5-flash-lite",
+          configured: true,
+          available: true,
+          checked_live: false,
+          supports_tool_calling: true,
+          latency_ms: null,
+          error_code: null,
+          message: "Configured",
+        });
+      }
+      if (url.endsWith("/api/v1/actors")) {
+        return jsonResponse([
+          {
+            identity: "pm-lead@resolveai.local",
+            display_name: "Product Lead (Dev)",
+            role: "product_manager",
+            can_approve_prd: true,
+            can_resolve_conflict: true,
+          },
+        ]);
+      }
+      if (url.endsWith("/api/v1/cases")) {
+        return jsonResponse([productCase]);
+      }
+      if (url.endsWith("/api/v1/cases/case-prod")) {
+        return jsonResponse(buildDetail());
+      }
+      if (url.endsWith("/api/v1/cases/case-prod/conflicts/conf-1/resolve")) {
+        conflictResolved = true;
+        return jsonResponse(buildDetail().product_requirement.conflicts[0]);
+      }
+      if (url.endsWith("/api/v1/cases/case-prod/prd/versions/prdv-2/decision")) {
+        prdApproved = true;
+        return jsonResponse({
+          id: "appr-1",
+          requirement_id: "req-1",
+          prd_version_id: "prdv-2",
+          case_id: "case-prod",
+          required_role: "product_manager",
+          status: "approved",
+          decision_comments: "Approved after compliance resolution.",
+          requested_by_identity: "agent:pm-lead@resolveai.local",
+          approver_identity: "pm-lead@resolveai.local",
+          decided_at: "2026-12-12T00:05:30Z",
+          created_at: "2026-12-12T00:05:00Z",
+        });
+      }
+      if (url.endsWith("/api/v1/prds")) {
+        return jsonResponse([
+          {
+            id: "req-1",
+            case_id: "case-prod",
+            case_reference_code: "RAI-0010",
+            title: "Collection Report Export",
+            business_objective: "Provide role-gated CSV exports.",
+            current_version_number: 2,
+            current_version_id: "prdv-2",
+            latest_approval_status: prdApproved ? "approved" : "awaiting_approval",
+            unresolved_conflicts_count: conflictResolved ? 0 : 1,
+            tickets_count: 1,
+            status: "conflict",
+            updated_at: "2026-12-12T00:00:02Z",
+          },
+        ]);
+      }
+      if (url.endsWith("/api/v1/cases/case-prod/product")) {
+        return jsonResponse(buildDetail().product_requirement);
+      }
+      if (url.endsWith("/api/v1/tickets")) {
+        return jsonResponse(buildDetail().product_requirement.tickets);
+      }
+      return jsonResponse({});
+    });
+
+    render(<App />);
+    const nav = screen.getByRole("navigation", { name: "Primary Navigation" });
+
+    // Open Cases -> Open Product Case
+    fireEvent.click(within(nav).getByRole("button", { name: /^Cases/i }));
+    await waitFor(() => {
+      expect(screen.getByText("RAI-0010")).toBeInTheDocument();
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Open in Workspace/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/PRD v2/i).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByText(/UNRESOLVED \(APPROVAL BLOCKED\)/i)).toBeInTheDocument();
+    });
+
+    // Resolve conflict -> unblocks approval -> approve PRD
+    fireEvent.change(screen.getByPlaceholderText(/Enter authorised human resolution/i), {
+      target: { value: "Manager-only download approved." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /^Resolve$/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText(/Resolved by pm-lead@resolveai.local/i)).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByPlaceholderText(/Enter stakeholder approval\/review comment/i), {
+      target: { value: "Approved after compliance resolution." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: /Approve PRD/i }));
+
+    await waitFor(() => {
+      expect(screen.getAllByText(/approved/i).length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Navigate to PRDs and Tickets pages
+    fireEvent.click(within(nav).getByRole("button", { name: /^PRDs/i }));
+    await waitFor(() => {
+      expect(screen.getByText(/Product Requirements & Immutable PRD Versions/i)).toBeInTheDocument();
+    });
+
+    fireEvent.click(within(nav).getByRole("button", { name: /Engineering Tickets/i }));
+    await waitFor(() => {
+      expect(screen.getByText("ENG-RAI-0010-01")).toBeInTheDocument();
+      expect(screen.getByText("Implement role-gated CSV export endpoint")).toBeInTheDocument();
     });
   });
 });

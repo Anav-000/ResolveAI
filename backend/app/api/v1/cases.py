@@ -1,6 +1,6 @@
 """REST API endpoints for cases, conversations, messages, agent runs, and traces."""
 
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 
 from app.agent.orchestrator import AgentOrchestrator
@@ -8,7 +8,7 @@ from app.agent.provider import LLMProvider, ProviderError, build_llm_provider
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.exceptions import AppError, NotFoundError
-from app.core.identity import ActorContext, get_trusted_actor
+from app.core.identity import ActorContext, resolve_actor_from_header
 from app.core.logging import request_id_ctx
 import json
 
@@ -78,9 +78,13 @@ def get_llm_provider(settings: Settings = Depends(get_settings)) -> LLMProvider:
     return build_llm_provider(settings)
 
 
-def get_current_actor(settings: Settings = Depends(get_settings)) -> ActorContext:
+def get_current_actor(
+    x_resolveai_actor: str | None = Header(default=None, alias="X-ResolveAI-Actor"),
+    db: Session = Depends(get_db),
+    settings: Settings = Depends(get_settings),
+) -> ActorContext:
     """Resolve trusted server-side actor identity (never from client request body)."""
-    return get_trusted_actor(settings)
+    return resolve_actor_from_header(x_resolveai_actor, db=db, settings=settings)
 
 
 def _require_permission(actor: ActorContext, permission: str) -> None:

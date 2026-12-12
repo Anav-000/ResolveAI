@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     agent_max_tool_calls: int = Field(default=12, ge=1, le=30)
     agent_engineering_max_iterations: int = Field(default=18, ge=4, le=30)
     agent_engineering_max_tool_calls: int = Field(default=26, ge=4, le=40)
+    agent_product_max_iterations: int = Field(default=16, ge=4, le=30)
+    agent_product_max_tool_calls: int = Field(default=24, ge=4, le=40)
     agent_max_duration_seconds: float = Field(default=90.0, ge=5.0, le=300.0)
     agent_max_tokens_per_run: int = Field(default=100000, ge=5000, le=500000)
     context_max_messages: int = Field(default=12, ge=4, le=100)

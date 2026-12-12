@@ -21,10 +21,10 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | **FA-C4** | Bug Resolution | Run real tests and never fabricate test results | Phase 2 (**Done**) | `TestExecution` captures real pytest exit codes, counts, stdout, and env |
 | **FA-C5** | Bug Resolution | Create real GitHub PRs via configured integration (approval-gated) | Phase 2 (**Done — local branch verified; remote PR pending credentials**) | Approval & passing-test gate tests + local Git branch/commit SHA (`resolveai/fix-rai-0003-f85c842b`) |
 | **FA-C6** | Bug Resolution | Escalate unresolved issues with complete evidence; never modify production | Phase 2 (**Done**) | Scenario 5 (`RAI-0005`) rollback + retry + escalation verified live & in unit tests |
-| **FA-D1** | Product Requirements | Identify business problem, affected users, alternatives, impact, dependencies | Phase 3 | PRD generation schema & service tests |
-| **FA-D2** | Product Requirements | Challenge proposed solutions; detect edge cases, open questions, and stakeholder conflicts | Phase 3 | Scenario 4 test verifying explicit conflict detection and surfacing |
-| **FA-D3** | Product Requirements | Generate implementation-ready, versioned PRDs with acceptance criteria & success metrics | Phase 3 | `prds` and `prd_versions` versioning tests |
-| **FA-D4** | Product Requirements | Obtain stakeholder approval and generate actionable engineering tickets | Phase 3 | Approval gate tests + `engineering_tickets` creation linked to approved PRD version |
+| **FA-D1** | Product Requirements | Identify business problem, affected users, alternatives, impact, dependencies | Phase 3 (**Done**) | `StructuredPRDSchema` validation + `RAI-0010` live PRD generation (`alternatives=2`, `AC=4`) |
+| **FA-D2** | Product Requirements | Challenge proposed solutions; detect edge cases, open questions, and stakeholder conflicts | Phase 3 (**Done**) | Scenario 4 (`RAI-0011`) + unseen SMS conflict (`RAI-0013`) + `409 UNRESOLVED_REQUIREMENT_CONFLICT` gate |
+| **FA-D3** | Product Requirements | Generate implementation-ready, versioned PRDs with acceptance criteria & success metrics | Phase 3 (**Done**) | Immutable `prd_versions` (`v1 -> v2 -> v3`) + material revision invalidation tests |
+| **FA-D4** | Product Requirements | Obtain stakeholder approval and generate actionable engineering tickets | Phase 3 (**Done**) | RBAC approval gate (`403`/`409` checks) + idempotent `engineering_tickets` (`ENG-RAI-0010-*`, `ENG-RAI-0011-*`) |
 | **FA-E1** | Ownership & Follow-ups | Track tickets, blockers, dependencies, approvals, and stakeholder follow-ups | Phase 4 | Follow-up & ticket dependency service tests |
 | **FA-E2** | Ownership & Follow-ups | Support progress updates, resolution validation, reopening, and auditable decision history | Phase 4 | End-to-end lifecycle test (`resolved` -> `reopened` -> `closed` + `audit_events`) |
 | **FA-F1** | Knowledge & Learning | Store and retrieve historical bugs, product docs, historical PRDs, duplicates, business rules | Phase 4 | Knowledge retrieval tests + duplicate detection |
@@ -41,7 +41,7 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | **TE-03** | Gemini API via configurable provider abstraction; safe failure when unavailable | Phase 1 (**Done**) | `GeminiProvider` (`gemini-3.5-flash-lite`) live + timeout/rate-limit/invalid-response tests |
 | **TE-04** | Custom lightweight tool-calling agent with bounded loops, latency, and token tracking | Phase 1 (**Done**) | Iteration/duplicate-call guard tests + live `AgentRun` latency/token persistence |
 | **TE-05** | Typed, validated tool inputs/outputs; no unrestricted shell or arbitrary filesystem access | Phase 2 (**Done**) | Traversal, absolute path, symlink, AST import, and immutable test negative tests |
-| **TE-06** | RBAC and human approval gates for sensitive actions | Phase 2–4 (**Eng gate Done**) | PR blocked without approval & passing tests (`403 APPROVAL_REQUIRED` / `409 TESTS_NOT_PASSED`) |
+| **TE-06** | RBAC and human approval gates for sensitive actions | Phase 2–4 (**Eng & PRD gates Done**) | PR gated (`403`/`409`) + PRD approval & conflict resolution RBAC (`403` for viewer/engineer/rogue actor) |
 | **TE-07** | Structured logging, audit trails, and real vs. mock execution distinction | Phase 0 & 1+ | JSON log request-ID verification (`Phase 0`); `is_mock` & `audit_events` checks (`Phase 1+`) |
 | **TE-08** | No secrets committed to Git; `.gitignore` and `.dockerignore` hygiene | Phase 0 | `git status` and tracked-file inspection excluding `.env`, `.venv`, `node_modules`, `*.db` |
 | **TE-09** | Dockerized reproducible deployment | Phase 7 | Clean `docker compose up --build` and health probe verification |

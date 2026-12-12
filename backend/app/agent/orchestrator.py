@@ -17,11 +17,16 @@ from app.core.config import Settings
 from app.core.exceptions import AppError
 from app.core.identity import ActorContext
 from app.core.logging import get_logger
-from app.models import AgentRun, Case, Message
+from app.models import AgentRun, Case, Message, ProductRequirement
 from app.models.base import utc_now
 from app.models.enums import AgentRunStatus, CaseStatus, MessageRole
 from app.services.workflow import validate_transition
-from app.tools.registry import ENGINEERING_TOOL_STATUSES, ToolRegistry, ToolRuntimeContext
+from app.tools.registry import (
+    ENGINEERING_TOOL_STATUSES,
+    PRODUCT_TOOL_STATUSES,
+    ToolRegistry,
+    ToolRuntimeContext,
+)
 
 logger = get_logger(__name__)
 
@@ -50,6 +55,17 @@ _COMPACT_PRESERVE_KEYS = (
     "reproduction_status",
     "escalation_id",
     "review_id",
+    "requirement_id",
+    "requirement_version",
+    "prd_version_id",
+    "version_number",
+    "approval_status",
+    "decision_id",
+    "conflict_id",
+    "approval_id",
+    "created_count",
+    "total_tickets_for_version",
+    "resolution_status",
     "git_branch",
     "commit_sha",
     "classification",
@@ -190,9 +206,25 @@ class AgentOrchestrator:
         db.refresh(run)
 
         if case.status in (CaseStatus.SUBMITTED.value, CaseStatus.AWAITING_USER.value, CaseStatus.REOPENED.value):
-            target = validate_transition(
-                case.status, CaseStatus.GATHERING_CONTEXT.value, initiated_by_llm=True
+            has_prod_req = (
+                db.query(ProductRequirement.id)
+                .filter(ProductRequirement.case_id == case.id)
+                .first()
+                is not None
             )
+            resume_status = (
+                CaseStatus.PRODUCT_DISCOVERY.value
+                if case.status == CaseStatus.AWAITING_USER.value
+                and (
+                    has_prod_req
+                    or (
+                        case.current_classification in ("new_feature", "enhancement")
+                        and not case.classification_provisional
+                    )
+                )
+                else CaseStatus.GATHERING_CONTEXT.value
+            )
+            target = validate_transition(case.status, resume_status, initiated_by_llm=True)
             case.status = target.value
             db.commit()
 
@@ -201,14 +233,19 @@ class AgentOrchestrator:
         )
         conversation_messages: list[ProviderMessage] = list(built_ctx.messages)
         is_engineering = case.status in ENGINEERING_TOOL_STATUSES
+        is_product = case.status in PRODUCT_TOOL_STATUSES
         max_iterations = (
             self.settings.agent_engineering_max_iterations
             if is_engineering
+            else self.settings.agent_product_max_iterations
+            if is_product
             else self.settings.agent_max_iterations
         )
         max_tool_calls = (
             self.settings.agent_engineering_max_tool_calls
             if is_engineering
+            else self.settings.agent_product_max_tool_calls
+            if is_product
             else self.settings.agent_max_tool_calls
         )
         tool_specs = self.tool_registry.list_specs(actor, case_status=case.status)
@@ -244,6 +281,13 @@ class AgentOrchestrator:
                     break
 
                 run.iterations = iteration
+                tool_specs = self.tool_registry.list_specs(actor, case_status=case.status)
+                if case.status in PRODUCT_TOOL_STATUSES:
+                    max_iterations = max(max_iterations, self.settings.agent_product_max_iterations)
+                    max_tool_calls = max(max_tool_calls, self.settings.agent_product_max_tool_calls)
+                elif case.status in ENGINEERING_TOOL_STATUSES:
+                    max_iterations = max(max_iterations, self.settings.agent_engineering_max_iterations)
+                    max_tool_calls = max(max_tool_calls, self.settings.agent_engineering_max_tool_calls)
                 response = self.provider.generate_turn(
                     system_instruction=built_ctx.system_instruction,
                     messages=conversation_messages,

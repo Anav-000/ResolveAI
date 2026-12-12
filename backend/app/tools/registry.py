@@ -59,6 +59,28 @@ from app.tools.engineering_tools import (
     handle_rollback_patch,
     handle_run_sandbox_tests,
 )
+from app.tools.product_tools import (
+    DetectRequirementConflictInput,
+    GenerateEngineeringTicketsInput,
+    GeneratePRDInput,
+    ProposeConflictResolutionInput,
+    RecordRequirementConflictInput,
+    RecordRequirementDecisionInput,
+    RequestPRDApprovalInput,
+    RetrieveExistingCapabilitiesInput,
+    RetrieveProductContextInput,
+    RevisePRDInput,
+    handle_detect_requirement_conflict,
+    handle_generate_engineering_tickets,
+    handle_generate_prd,
+    handle_propose_conflict_resolution,
+    handle_record_requirement_conflict,
+    handle_record_requirement_decision,
+    handle_request_prd_approval,
+    handle_retrieve_existing_capabilities,
+    handle_retrieve_product_context,
+    handle_revise_prd,
+)
 
 SENSITIVE_KEY_PATTERN = re.compile(r"(api_key|token|secret|password|authorization|credential)", re.I)
 
@@ -207,15 +229,32 @@ ENGINEERING_TOOL_STATUSES: frozenset[str] = frozenset(
     }
 )
 
+PRODUCT_TOOL_STATUSES: frozenset[str] = frozenset(
+    {
+        CaseStatus.READY_FOR_PRODUCT_PLANNING.value,
+        CaseStatus.PRODUCT_DISCOVERY.value,
+        CaseStatus.PRD_DRAFTED.value,
+        CaseStatus.REQUIREMENT_CONFLICT.value,
+        CaseStatus.AWAITING_STAKEHOLDER_APPROVAL.value,
+        CaseStatus.PRD_APPROVED.value,
+        CaseStatus.TICKETS_CREATED.value,
+        CaseStatus.CHANGES_REQUESTED.value,
+    }
+)
+
 
 def _strip_schema_titles(node: Any) -> Any:
-    """Remove redundant Pydantic JSON Schema 'title' keys to reduce tool-spec token overhead."""
+    """Remove redundant Pydantic JSON Schema 'title' keys without stripping fields named 'title'."""
     if isinstance(node, dict):
-        return {
-            k: _strip_schema_titles(v)
-            for k, v in node.items()
-            if k != "title"
-        }
+        out: dict[str, Any] = {}
+        for k, v in node.items():
+            if k == "title":
+                continue
+            if k == "properties" and isinstance(v, dict):
+                out[k] = {prop_name: _strip_schema_titles(prop_schema) for prop_name, prop_schema in v.items()}
+            else:
+                out[k] = _strip_schema_titles(v)
+        return out
     if isinstance(node, list):
         return [_strip_schema_titles(item) for item in node]
     return node
@@ -228,6 +267,7 @@ class ToolRegistry:
         self._tools: dict[str, RegisteredTool] = {}
         self._register_phase1_tools()
         self._register_phase2_tools()
+        self._register_phase3_tools()
 
     def register(self, tool: RegisteredTool) -> None:
         self._tools[tool.name] = tool
@@ -237,11 +277,13 @@ class ToolRegistry:
     ) -> list[ToolSpec]:
         """Expose only tools permitted for the actor and relevant to the current case phase."""
         if case_status is None:
-            allowed_groups = {"core", "intake", "engineering"}
+            allowed_groups = {"core", "intake", "intake_or_product", "engineering", "product"}
         elif case_status in ENGINEERING_TOOL_STATUSES:
             allowed_groups = {"core", "engineering"}
+        elif case_status in PRODUCT_TOOL_STATUSES:
+            allowed_groups = {"core", "intake_or_product", "product"}
         else:
-            allowed_groups = {"core", "intake"}
+            allowed_groups = {"core", "intake", "intake_or_product"}
 
         specs: list[ToolSpec] = []
         for tool in self._tools.values():
@@ -452,7 +494,7 @@ class ToolRegistry:
                 required_permission="tools:request_clarification",
                 handler=_handle_request_clarification,
                 mutates_state=True,
-                phase_group="intake",
+                phase_group="intake_or_product",
             )
         )
         self.register(
@@ -638,6 +680,118 @@ class ToolRegistry:
                 handler=handle_escalate_investigation,
                 mutates_state=True,
                 phase_group="engineering",
+            )
+        )
+
+    def _register_phase3_tools(self) -> None:
+        self.register(
+            RegisteredTool(
+                name="retrieve_product_context",
+                description="Retrieve persisted ProductRequirement, agreed stakeholder decisions, conflicts, PRD status, and messages.",
+                input_model=RetrieveProductContextInput,
+                required_permission="tools:product_discovery",
+                handler=handle_retrieve_product_context,
+                mutates_state=False,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="retrieve_existing_capabilities",
+                description="Inspect existing collection platform/CRM capabilities and active product documentation before proposing solutions.",
+                input_model=RetrieveExistingCapabilitiesInput,
+                required_permission="tools:product_discovery",
+                handler=handle_retrieve_existing_capabilities,
+                mutates_state=False,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="record_requirement_decision",
+                description="Persist an agreed requirement decision with stakeholder identity and message/evidence provenance.",
+                input_model=RecordRequirementDecisionInput,
+                required_permission="tools:product_prd",
+                handler=handle_record_requirement_decision,
+                mutates_state=True,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="generate_prd",
+                description="Validate and create immutable PRD v1 with structured sections, alternatives, metrics, and acceptance criteria.",
+                input_model=GeneratePRDInput,
+                required_permission="tools:product_prd",
+                handler=handle_generate_prd,
+                mutates_state=True,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="revise_prd",
+                description="Create a new immutable PRD version preserving history and invalidating stale approvals on material changes.",
+                input_model=RevisePRDInput,
+                required_permission="tools:product_prd",
+                handler=handle_revise_prd,
+                mutates_state=True,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="detect_requirement_conflict",
+                description="Compare a new stakeholder statement against persisted agreed decisions to check for semantic contradictions.",
+                input_model=DetectRequirementConflictInput,
+                required_permission="tools:product_conflict",
+                handler=handle_detect_requirement_conflict,
+                mutates_state=False,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="record_requirement_conflict",
+                description="Persist an unresolved requirement conflict preserving both stakeholders' statements and blocking approval.",
+                input_model=RecordRequirementConflictInput,
+                required_permission="tools:product_conflict",
+                handler=handle_record_requirement_conflict,
+                mutates_state=True,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="propose_conflict_resolution",
+                description="Attach structured compromise options and implications to an unresolved RequirementConflict for human decision.",
+                input_model=ProposeConflictResolutionInput,
+                required_permission="tools:product_conflict",
+                handler=handle_propose_conflict_resolution,
+                mutates_state=True,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="request_prd_approval",
+                description="Submit the current conflict-free PRD version for explicit human stakeholder approval.",
+                input_model=RequestPRDApprovalInput,
+                required_permission="tools:product_approval",
+                handler=handle_request_prd_approval,
+                mutates_state=True,
+                phase_group="product",
+            )
+        )
+        self.register(
+            RegisteredTool(
+                name="generate_engineering_tickets",
+                description="Create actionable engineering tickets strictly from an approved, conflict-free PRD version.",
+                input_model=GenerateEngineeringTicketsInput,
+                required_permission="tools:product_tickets",
+                handler=handle_generate_engineering_tickets,
+                mutates_state=True,
+                phase_group="product",
             )
         )
 

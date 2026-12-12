@@ -34,11 +34,27 @@ export const NAV_ITEMS: NavItem[] = [
   },
   {
     id: "prds",
-    label: "PRDs & Approvals",
+    label: "PRDs",
     phase: "Phase 3",
-    implemented: false,
+    implemented: true,
     description:
-      "Versioned PRDs, stakeholder conflict resolution, approval gates, and engineering tickets.",
+      "Immutable PRD versions, alternatives, acceptance criteria, and measurable success metrics.",
+  },
+  {
+    id: "approvals",
+    label: "Approvals & Conflicts",
+    phase: "Phase 3",
+    implemented: true,
+    description:
+      "Stakeholder approval gates, conflict resolution, and versioned decision history.",
+  },
+  {
+    id: "tickets",
+    label: "Engineering Tickets",
+    phase: "Phase 3",
+    implemented: true,
+    description:
+      "Actionable engineering work items generated strictly from human-approved PRDs.",
   },
   {
     id: "knowledge",

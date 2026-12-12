@@ -52,6 +52,7 @@ from app.schemas.engineering import (
     PatchAttemptDTO,
     TestExecutionDTO as EngineeringTestExecutionDTO,
 )
+from app.services.product_service import to_product_requirement_detail_dto
 
 
 def _safe_json_list(raw: str | None) -> list[str]:
@@ -585,6 +586,7 @@ def build_case_detail(db: Session, case: Case) -> CaseDetailDTO:
         agent_runs=[to_agent_run_dto(db, r) for r in runs],
         engineering_workspace=to_workspace_dto(ws) if ws else None,
         engineering_investigation=to_investigation_dto(db, inv) if inv else None,
+        product_requirement=to_product_requirement_detail_dto(db, case.id),
     )
 
 

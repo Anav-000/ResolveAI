@@ -93,6 +93,31 @@ SAMPLE_KNOWLEDGE_RECORDS: list[dict[str, object]] = [
             "- Supported formats in roadmap: CSV and JSON with maximum 50,000 rows per synchronous export."
         ),
     },
+    {
+        "slug": "crm-and-calling-capabilities",
+        "title": "Existing CRM, Call Logging & Dialer Capabilities (Sample Sandbox)",
+        "category": KnowledgeCategory.PRODUCT_DOC.value,
+        "source_provenance": "sample_sandbox_capability:crm_dialer_v1",
+        "tags": ["crm", "capabilities", "call notes", "dialer", "productivity", "ai", "agent", "after-call"],
+        "content": (
+            "[SAMPLE SANDBOX CAPABILITY INVENTORY] Existing Collection App & CRM Capabilities:\n"
+            "- CRM Call Notes: Existing CRM already stores structured call disposition, PTP date, and free-text wrap-up notes.\n"
+            "- Dialer & Compliance: `sandbox/collection_app/services/calling.py` enforces 08:00-19:00 outbound calling hours.\n"
+            "- Missing Today: No automated call summarization, no one-click CRM wrap-up draft, and no human-in-the-loop review gate before saving AI text."
+        ),
+    },
+    {
+        "slug": "sandbox-report-export-capabilities",
+        "title": "Existing Report Export Endpoint & Security Capabilities (Sample Sandbox)",
+        "category": KnowledgeCategory.PRODUCT_DOC.value,
+        "source_provenance": "sample_sandbox_capability:reports_api_v1",
+        "tags": ["report", "export", "download", "capabilities", "endpoint", "role", "access"],
+        "content": (
+            "[SAMPLE SANDBOX CAPABILITY INVENTORY] Existing Report Capabilities:\n"
+            "- Endpoint `GET /reports/collection` returns JSON summary totals by date in `sandbox/collection_app/services/reports.py`.\n"
+            "- Existing gap: No CSV download streaming, no row-level masking toggle, and RBAC currently lives at coarse service role check (`supervisor`, `finance_analyst`, `operations_manager`)."
+        ),
+    },
 ]
 
 SAMPLE_HISTORICAL_CASES: list[dict[str, object]] = [
@@ -156,17 +181,23 @@ def ensure_seed_data(db: Session) -> dict[str, int]:
             db.flush()
         role_map[role_name] = existing_role
 
-    # Ensure dev user exists
-    dev_email = "pm-lead@resolveai.local"
-    if db.query(User).filter(User.email == dev_email).one_or_none() is None:
-        db.add(
-            User(
-                email=dev_email,
-                display_name="Product Lead (Dev)",
-                role_id=role_map["product_manager"].id,
-                is_active=True,
+    # Ensure trusted development users exist for multi-stakeholder workflows (Phase 3+)
+    for email, display_name, role_key in (
+        ("pm-lead@resolveai.local", "Product Lead (Dev)", "product_manager"),
+        ("ops-manager@resolveai.local", "Operations Manager (Dev)", "stakeholder"),
+        ("compliance-manager@resolveai.local", "Compliance Manager (Dev)", "stakeholder"),
+        ("eng-lead@resolveai.local", "Engineering Lead (Dev)", "engineer"),
+        ("viewer@resolveai.local", "Audit Viewer (Dev)", "viewer"),
+    ):
+        if db.query(User).filter(User.email == email).one_or_none() is None:
+            db.add(
+                User(
+                    email=email,
+                    display_name=display_name,
+                    role_id=role_map[role_key].id,
+                    is_active=True,
+                )
             )
-        )
 
     # Seed sample sandbox knowledge records
     for item in SAMPLE_KNOWLEDGE_RECORDS:

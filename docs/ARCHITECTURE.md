@@ -169,4 +169,21 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - Bounded to `SANDBOX_MAX_PATCH_ATTEMPTS=2` attempts and `AGENT_MAX_TOKENS_PER_RUN=100000` per turn; exhausting attempts or budgets persists complete state for escalation or resumption.
 - Passing tests allow `request_engineering_review`, which clones the dedicated sandbox remote `Anav-000/ResolveAI-Sandbox` (`main` baseline when configured, stripping credentials from `.git/config`), verifies the baseline matches `BASELINE_SANDBOX_ROOT`, commits ONLY `MODIFIABLE_SOURCE_FILES` under `sandbox/` on `resolveai/fix-<ref>-<patch>`, records the real commit SHA, and gates `create_github_pr_if_configured()` behind explicit human approval (`EngineeringReview.approval_status == "approved"`) and passing tests. Pull requests are never auto-merged.
 
+---
+
+## 7. Phase 3 Product Management, Immutable PRDs & Conflict Governance
+
+### Persistent Product Models & Optimistic Concurrency
+- `ProductRequirement` (`product_requirements`): tracks case-level product objective, owner, contributing stakeholder identities, lifecycle status, current PRD pointer, and optimistic concurrency `version`.
+- `PRDVersion` (`prd_versions`): immutable `StructuredPRDSchema` snapshots (`1..N`, `previous_version_id` chain) covering all 23 sections including `alternative_solutions`, testable `acceptance_criteria`, explicit `baseline_metrics` (`user_provided` / `unknown` — never `proposed_target`), `success_metrics`, `open_questions`, `agreed_decisions`, `evidence_references`, and `unresolved_material_gaps`.
+- `RequirementDecision` (`requirement_decisions`): preserves agreed stakeholder commitments with `stakeholder_identity`, `source_message_id`, and explicit `superseded_by_decision_id` pointers rather than silent overwrites.
+- `RequirementConflict` (`requirement_conflicts`): captures direct semantic contradictions across stakeholders (`existing_statement` vs `conflicting_statement`, both stakeholder identities, source message IDs, business/technical implications, resolution options, `severity`, `resolution_status`, and `approved_resolution`).
+- `Approval` (`approvals`): immutable history of version-bound human approval decisions (`pending`, `approved`, `rejected`, `changes_requested`, `invalidated`). Material PRD revisions automatically mark prior `pending`/`approved` records `invalidated`.
+- `EngineeringTicket` (`engineering_tickets`): idempotent actionable implementation tasks (`UniqueConstraint("prd_version_id", "idempotency_hash")`) generated strictly from human-approved, conflict-free PRD versions and assigned initially to `unassigned_engineering_queue`.
+
+### Product Tools, Multi-Stakeholder Identity & Workflow Gates
+- `ToolRegistry` exposes 10 permission-checked Phase 3 tools when a case is in `PRODUCT_TOOL_STATUSES`: `retrieve_product_context`, `retrieve_existing_capabilities`, `record_requirement_decision`, `generate_prd`, `revise_prd`, `detect_requirement_conflict`, `record_requirement_conflict`, `propose_conflict_resolution`, `request_prd_approval`, and `generate_engineering_tickets` (plus `request_clarification`).
+- `resolve_actor_from_header()` validates an optional `X-ResolveAI-Actor` email header strictly against server-side active `users` + `roles` records (`UNAUTHORISED_ACTOR` on unknown/inactive accounts; never accepts role claims from request bodies).
+- Server-side gates block PRD approval (`409 UNRESOLVED_REQUIREMENT_CONFLICT` / `409 UNRESOLVED_MATERIAL_GAPS` / `409 STALE_PRD_VERSION` / `409 STALE_REQUIREMENT_VERSION` / `403 FORBIDDEN`) and block ticket generation before approval (`403 PRD_APPROVAL_REQUIRED`). The LLM cannot set `prd_approved`, `tickets_created`, or `resolved`.
+
 

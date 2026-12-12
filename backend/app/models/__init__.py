@@ -20,6 +20,14 @@ from app.models.engineering import (
 )
 from app.models.foundation import AuditEvent, Role, User
 from app.models.knowledge import KnowledgeRecord
+from app.models.product import (
+    Approval,
+    EngineeringTicket,
+    PRDVersion,
+    ProductRequirement,
+    RequirementConflict,
+    RequirementDecision,
+)
 
 __all__ = [
     "Base",
@@ -40,4 +48,10 @@ __all__ = [
     "TestExecution",
     "EngineeringReview",
     "EscalationRecord",
+    "ProductRequirement",
+    "PRDVersion",
+    "RequirementDecision",
+    "RequirementConflict",
+    "Approval",
+    "EngineeringTicket",
 ]

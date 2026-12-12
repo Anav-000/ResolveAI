@@ -18,6 +18,19 @@ ENGINEERING_STATES: frozenset[CaseStatus] = frozenset(
     }
 )
 
+PRODUCT_STATES: frozenset[CaseStatus] = frozenset(
+    {
+        CaseStatus.READY_FOR_PRODUCT_PLANNING,
+        CaseStatus.PRODUCT_DISCOVERY,
+        CaseStatus.PRD_DRAFTED,
+        CaseStatus.REQUIREMENT_CONFLICT,
+        CaseStatus.AWAITING_STAKEHOLDER_APPROVAL,
+        CaseStatus.PRD_APPROVED,
+        CaseStatus.TICKETS_CREATED,
+        CaseStatus.CHANGES_REQUESTED,
+    }
+)
+
 ACTIVE_TRIAGE_AND_ENG_TARGETS: frozenset[CaseStatus] = frozenset(
     {
         CaseStatus.GATHERING_CONTEXT,
@@ -34,6 +47,13 @@ ACTIVE_TRIAGE_AND_ENG_TARGETS: frozenset[CaseStatus] = frozenset(
         CaseStatus.RETRYING,
         CaseStatus.AWAITING_ENGINEERING_REVIEW,
         CaseStatus.PR_CREATED,
+        CaseStatus.PRODUCT_DISCOVERY,
+        CaseStatus.PRD_DRAFTED,
+        CaseStatus.REQUIREMENT_CONFLICT,
+        CaseStatus.AWAITING_STAKEHOLDER_APPROVAL,
+        CaseStatus.PRD_APPROVED,
+        CaseStatus.TICKETS_CREATED,
+        CaseStatus.CHANGES_REQUESTED,
         CaseStatus.BLOCKED,
         CaseStatus.ESCALATED,
     }
@@ -72,6 +92,35 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
             CaseStatus.ESCALATED,
         }
     ),
+    CaseStatus.PRODUCT_DISCOVERY: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.PRD_DRAFTED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.REQUIREMENT_CONFLICT: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.AWAITING_STAKEHOLDER_APPROVAL: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.CHANGES_REQUESTED: ACTIVE_TRIAGE_AND_ENG_TARGETS,
+    CaseStatus.PRD_APPROVED: frozenset(
+        {
+            CaseStatus.PRD_APPROVED,
+            CaseStatus.TICKETS_CREATED,
+            CaseStatus.PRD_DRAFTED,
+            CaseStatus.REQUIREMENT_CONFLICT,
+            CaseStatus.AWAITING_STAKEHOLDER_APPROVAL,
+            CaseStatus.CHANGES_REQUESTED,
+            CaseStatus.GATHERING_CONTEXT,
+            CaseStatus.REOPENED,
+        }
+    ),
+    CaseStatus.TICKETS_CREATED: frozenset(
+        {
+            CaseStatus.TICKETS_CREATED,
+            CaseStatus.PRD_APPROVED,
+            CaseStatus.PRD_DRAFTED,
+            CaseStatus.REQUIREMENT_CONFLICT,
+            CaseStatus.CHANGES_REQUESTED,
+            CaseStatus.GATHERING_CONTEXT,
+            CaseStatus.RESOLVED,
+            CaseStatus.REOPENED,
+        }
+    ),
     CaseStatus.BLOCKED: frozenset(
         {
             CaseStatus.GATHERING_CONTEXT,
@@ -97,7 +146,12 @@ ALLOWED_TRANSITIONS: dict[CaseStatus, frozenset[CaseStatus]] = {
 
 # Statuses the autonomous agent is strictly forbidden from setting directly.
 LLM_FORBIDDEN_STATUSES: frozenset[CaseStatus] = frozenset(
-    {CaseStatus.RESOLVED, CaseStatus.PR_CREATED}
+    {
+        CaseStatus.RESOLVED,
+        CaseStatus.PR_CREATED,
+        CaseStatus.PRD_APPROVED,
+        CaseStatus.TICKETS_CREATED,
+    }
 )
 
 

@@ -3,9 +3,12 @@ import { Sidebar, TopBar } from "./components/AppShell";
 import { NAV_ITEMS } from "./components/navItems";
 import { PlannedModuleView } from "./components/PlannedModuleView";
 import { useSystemHealth } from "./hooks/useSystemHealth";
+import { ApprovalsPage } from "./pages/ApprovalsPage";
 import { CasesPage } from "./pages/CasesPage";
 import { OverviewPage } from "./pages/OverviewPage";
+import { PRDsPage } from "./pages/PRDsPage";
 import { SandboxPage } from "./pages/SandboxPage";
+import { TicketsPage } from "./pages/TicketsPage";
 import { WorkspacePage } from "./pages/WorkspacePage";
 import type { NavSectionId } from "./types/api";
 
@@ -46,6 +49,12 @@ export function App() {
             <CasesPage onOpenCase={handleOpenCase} />
           ) : activeSection === "sandbox" ? (
             <SandboxPage />
+          ) : activeSection === "prds" ? (
+            <PRDsPage onOpenCase={handleOpenCase} />
+          ) : activeSection === "approvals" ? (
+            <ApprovalsPage onOpenCase={handleOpenCase} />
+          ) : activeSection === "tickets" ? (
+            <TicketsPage onOpenCase={handleOpenCase} />
           ) : (
             <PlannedModuleView item={currentNav} />
           )}

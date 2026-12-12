@@ -15,12 +15,20 @@ import {
 } from "lucide-react";
 import {
   createCase,
+  getActiveActorEmail,
   getCaseDetail,
   retryAgentRun,
+  setActiveActorEmail,
   submitFollowupMessage,
 } from "../services/casesApi";
+import { listTrustedActors } from "../services/productApi";
 import { InvestigationPanel } from "../features/engineering/InvestigationPanel";
-import type { CaseDetailData, ProviderErrorNotice } from "../types/api";
+import { ProductManagementPanel } from "../features/product/ProductManagementPanel";
+import type {
+  CaseDetailData,
+  ProviderErrorNotice,
+  TrustedActorProfile,
+} from "../types/api";
 
 interface WorkspacePageProps {
   selectedCaseId: string | null;
@@ -38,6 +46,24 @@ export function WorkspacePage({
   const [newRequest, setNewRequest] = useState<string>("");
   const [followupText, setFollowupText] = useState<string>("");
   const [errorNotice, setErrorNotice] = useState<ProviderErrorNotice | null>(null);
+  const [actors, setActors] = useState<TrustedActorProfile[]>([]);
+  const [selectedActor, setSelectedActor] = useState<string>(
+    () => getActiveActorEmail() ?? ""
+  );
+
+  useEffect(() => {
+    let active = true;
+    listTrustedActors()
+      .then((list) => {
+        if (active) setActors(list);
+      })
+      .catch(() => {
+        // Offline/test environments may omit trusted actors endpoint
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -181,7 +207,28 @@ export function WorkspacePage({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {actors.length > 0 && (
+            <label className="flex items-center gap-1.5 text-xs text-slate-400">
+              <span>Actor:</span>
+              <select
+                aria-label="Active Stakeholder Actor"
+                value={selectedActor}
+                onChange={(e) => {
+                  setSelectedActor(e.target.value);
+                  setActiveActorEmail(e.target.value || null);
+                }}
+                className="rounded-lg border border-slate-700 bg-slate-900 px-2 py-1 text-xs text-slate-200"
+              >
+                <option value="">Default Dev Lead</option>
+                {actors.map((a) => (
+                  <option key={a.identity} value={a.identity}>
+                    {a.display_name} ({a.role})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {caseData && (
             <>
               <button
@@ -602,6 +649,12 @@ export function WorkspacePage({
           </div>
 
           <InvestigationPanel
+            detail={detail}
+            busy={submitting || loadingCase}
+            onRefresh={() => refreshCase(caseData.id)}
+            onError={(code, message) => setErrorNotice({ code, message })}
+          />
+          <ProductManagementPanel
             detail={detail}
             busy={submitting || loadingCase}
             onRefresh={() => refreshCase(caseData.id)}

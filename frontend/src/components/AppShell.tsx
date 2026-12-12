@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  ClipboardCheck,
   ClipboardList,
   FileText,
   FlaskConical,
@@ -8,6 +9,7 @@ import {
   Menu,
   MessageSquareCode,
   ShieldCheck,
+  Ticket,
   X,
 } from "lucide-react";
 import type { NavSectionId } from "../types/api";
@@ -19,6 +21,8 @@ const ICON_MAP: Record<NavSectionId, typeof Activity> = {
   cases: FolderKanban,
   sandbox: FlaskConical,
   prds: FileText,
+  approvals: ClipboardCheck,
+  tickets: Ticket,
   knowledge: BookOpen,
   evaluations: ClipboardList,
 };
@@ -45,7 +49,7 @@ export function Sidebar({
           </div>
           <div>
             <p className="text-sm font-semibold tracking-tight text-slate-100">ResolveAI</p>
-            <p className="text-[11px] text-slate-400">Phase 2 — Engineering Sandbox</p>
+            <p className="text-[11px] text-slate-400">Phase 3 — Product & Engineering</p>
           </div>
         </div>
         <button

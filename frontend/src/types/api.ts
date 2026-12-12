@@ -276,6 +276,190 @@ export interface EngineeringInvestigationData {
   escalations: EscalationData[];
 }
 
+export interface AlternativeOptionData {
+  option: string;
+  pros: string[];
+  cons: string[];
+  recommended: boolean;
+}
+
+export interface AcceptanceCriterionData {
+  id: string;
+  criterion: string;
+  verification_method: string;
+}
+
+export interface MetricSpecData {
+  name: string;
+  value_or_target: string;
+  source_type: "user_provided" | "proposed_target" | "unknown";
+  measurement_method: string;
+}
+
+export interface StructuredPRDContent {
+  executive_summary: string;
+  business_problem: string;
+  affected_users: string[];
+  current_workflow: string;
+  business_impact: string;
+  goals: string[];
+  non_goals: string[];
+  existing_capabilities: string[];
+  proposed_solution: string;
+  alternative_solutions: AlternativeOptionData[];
+  rationale_and_tradeoffs: string;
+  functional_requirements: string[];
+  non_functional_requirements: string[];
+  dependencies: string[];
+  constraints: string[];
+  edge_cases: string[];
+  risks: string[];
+  acceptance_criteria: AcceptanceCriterionData[];
+  success_metrics: MetricSpecData[];
+  baseline_metrics: MetricSpecData[];
+  open_questions: string[];
+  agreed_decisions: string[];
+  evidence_references: string[];
+  unresolved_material_gaps: string[];
+}
+
+export interface PRDVersionData {
+  id: string;
+  requirement_id: string;
+  case_id: string;
+  version_number: number;
+  previous_version_id: string | null;
+  content: StructuredPRDContent;
+  change_summary: string;
+  author_identity: string;
+  supporting_evidence_ids: string[];
+  approval_status: string;
+  has_unresolved_material_gaps: boolean;
+  created_at: string;
+}
+
+export interface RequirementDecisionData {
+  id: string;
+  requirement_id: string;
+  case_id: string;
+  prd_version_id: string | null;
+  statement: string;
+  category: string;
+  stakeholder_identity: string;
+  source_message_id: string | null;
+  supporting_evidence_ids: string[];
+  status: string;
+  superseded_by_decision_id: string | null;
+  created_at: string;
+}
+
+export interface RequirementConflictData {
+  id: string;
+  requirement_id: string;
+  prd_version_id: string | null;
+  case_id: string;
+  existing_decision_id: string | null;
+  existing_statement: string;
+  conflicting_statement: string;
+  stakeholder_a_identity: string;
+  stakeholder_b_identity: string;
+  source_message_a_id: string | null;
+  source_message_b_id: string | null;
+  explanation: string;
+  business_implications: string;
+  technical_implications: string;
+  resolution_options: string[];
+  severity: string;
+  resolution_status: string;
+  approved_resolution: string | null;
+  resolution_author_identity: string | null;
+  resolved_at: string | null;
+  created_at: string;
+}
+
+export interface ApprovalRecordData {
+  id: string;
+  requirement_id: string;
+  prd_version_id: string;
+  case_id: string;
+  required_role: string;
+  status: string;
+  decision_comments: string | null;
+  requested_by_identity: string;
+  approver_identity: string | null;
+  decided_at: string | null;
+  created_at: string;
+}
+
+export interface EngineeringTicketData {
+  id: string;
+  case_id: string;
+  requirement_id: string;
+  prd_version_id: string;
+  ticket_key: string;
+  title: string;
+  description: string;
+  scope: string;
+  acceptance_criteria: string[];
+  dependencies: string[];
+  edge_cases: string[];
+  priority: string;
+  assigned_role: string;
+  status: string;
+  blocker_info: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProductRequirementDetailData {
+  id: string;
+  case_id: string;
+  title: string;
+  business_objective: string;
+  current_version_number: number;
+  current_version_id: string | null;
+  owner_identity: string;
+  stakeholder_identities: string[];
+  status: string;
+  version: number;
+  created_at: string;
+  updated_at: string;
+  prd_versions: PRDVersionData[];
+  decisions: RequirementDecisionData[];
+  conflicts: RequirementConflictData[];
+  approvals: ApprovalRecordData[];
+  tickets: EngineeringTicketData[];
+}
+
+export interface ProductRequirementListItem {
+  id: string;
+  case_id: string;
+  case_reference_code: string;
+  title: string;
+  business_objective: string;
+  current_version_number: number;
+  current_version_id: string | null;
+  latest_approval_status: string | null;
+  unresolved_conflicts_count: number;
+  tickets_count: number;
+  status: string;
+  updated_at: string;
+}
+
+export interface ApprovalGovernanceOverview {
+  approvals: ApprovalRecordData[];
+  unresolved_conflicts: RequirementConflictData[];
+  requirements: ProductRequirementListItem[];
+}
+
+export interface TrustedActorProfile {
+  identity: string;
+  display_name: string;
+  role: string;
+  can_approve_prd: boolean;
+  can_resolve_conflict: boolean;
+}
+
 export interface CaseDetailData {
   case: CaseSummary;
   active_conversation: ConversationData | null;
@@ -284,6 +468,7 @@ export interface CaseDetailData {
   agent_runs: AgentRunItem[];
   engineering_workspace: EngineeringWorkspaceData | null;
   engineering_investigation: EngineeringInvestigationData | null;
+  product_requirement: ProductRequirementDetailData | null;
 }
 
 export interface CaseInteractionData {
@@ -315,6 +500,8 @@ export type NavSectionId =
   | "cases"
   | "sandbox"
   | "prds"
+  | "approvals"
+  | "tickets"
   | "knowledge"
   | "evaluations";
 
