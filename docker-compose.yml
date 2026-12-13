@@ -1,0 +1,83 @@
+# Default ResolveAI Docker Compose deployment topology:
+# - Non-root backend container (UID 10001)
+# - Zero Docker socket mount and host subprocess fallback strictly disabled
+# - Same-origin Nginx frontend reverse proxy (/api/ -> backend:8000)
+# - Named volumes for SQLite platform DB, workspaces, and sandbox baseline DB
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_NAME: ${APP_NAME:-ResolveAI}
+      APP_VERSION: ${APP_VERSION:-0.1.0}
+      ENVIRONMENT: ${ENVIRONMENT:-deployment}
+      DEBUG: ${DEBUG:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      BACKEND_HOST: 0.0.0.0
+      BACKEND_PORT: 8000
+      BACKEND_CORS_ORIGINS: ${BACKEND_CORS_ORIGINS:-["http://127.0.0.1:8080","http://localhost:8080"]}
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////data/resolveai.db}
+      SANDBOX_WORKSPACES_DIR: ${SANDBOX_WORKSPACES_DIR:-/data/workspaces}
+      LLM_PROVIDER: ${LLM_PROVIDER:-gemini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.5-flash-lite}
+      LLM_TIMEOUT_SECONDS: ${LLM_TIMEOUT_SECONDS:-30.0}
+      LLM_MAX_RETRIES: ${LLM_MAX_RETRIES:-2}
+      AGENT_MAX_ITERATIONS: ${AGENT_MAX_ITERATIONS:-8}
+      AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS:-12}
+      AGENT_MAX_DURATION_SECONDS: ${AGENT_MAX_DURATION_SECONDS:-90.0}
+      AGENT_MAX_TOKENS_PER_RUN: ${AGENT_MAX_TOKENS_PER_RUN:-100000}
+      AUTH_SECRET_KEY: ${AUTH_SECRET_KEY:-dev-only-resolveai-hmac-key-change-in-prod-32b}
+      AUTH_TOKEN_EXPIRE_MINUTES: ${AUTH_TOKEN_EXPIRE_MINUTES:-480}
+      DEMO_AUTH_ENABLED: ${DEMO_AUTH_ENABLED:-false}
+      DEMO_ACCOUNT_PASSWORD: ${DEMO_ACCOUNT_PASSWORD:-ResolveAI!Demo2026}
+      ENABLE_BACKGROUND_FOLLOWUP_WORKER: ${ENABLE_BACKGROUND_FOLLOWUP_WORKER:-true}
+      FOLLOWUP_WORKER_INTERVAL_SECONDS: ${FOLLOWUP_WORKER_INTERVAL_SECONDS:-60.0}
+      SANDBOX_USE_DOCKER_IF_AVAILABLE: "false"
+      SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK: "false"
+      SANDBOX_DOCKER_IMAGE: ${SANDBOX_DOCKER_IMAGE:-resolveai-sandbox-runner:latest}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPO_OWNER: ${GITHUB_REPO_OWNER:-}
+      GITHUB_REPO_NAME: ${GITHUB_REPO_NAME:-}
+      GITHUB_BASE_BRANCH: ${GITHUB_BASE_BRANCH:-main}
+    volumes:
+      - resolveai_backend_data:/data
+      - resolveai_sandbox_data:/app/sandbox/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health/ready').read()",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 15s
+      retries: 5
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        VITE_API_BASE_URL: /
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${FRONTEND_PORT:-8080}:80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/ >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+
+volumes:
+  resolveai_backend_data:
+  resolveai_sandbox_data:

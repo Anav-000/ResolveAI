@@ -66,3 +66,28 @@
   3. Extract validated case resolutions into `KnowledgeRecord` + `KnowledgeVersion` (`status="proposed"`, requiring `"knowledge:approve"` for activation) rather than claiming fine-tuning or silently rewriting active policies.
 - **Rejected**: Keeping `X-ResolveAI-Actor` header trust in production code, adding external Redis/Celery brokers for MVP follow-ups, or allowing autonomous agents to self-approve PRDs, resolutions, or policy mutations.
 
+## ADR-012: Single General-Purpose Orchestrator & Dynamic Tool Selection vs Multi-Agent / Keyword Routing
+- **Status**: Accepted (Retrospective consolidation of Phases 1–4)
+- **Context**: Requests span ambiguous intake, bug patching, policy reclassification, and multi-stakeholder PRD conflict management, sometimes transitioning mid-conversation (Scenario 3).
+- **Alternatives Considered**: Separate specialized LLM agents behind a keyword/regex router.
+- **Selected Approach**: Single `AgentOrchestrator` with stage-aware tool exposure (`ToolRegistry`) allowing the LLM to pivot dynamically based on retrieved evidence and case state.
+- **Rationale & Limitations**: Eliminates brittle keyword routing and inter-agent handoff drift; bounded by per-run iteration/token caps (`100,000` tokens).
+
+## ADR-013: Zero-Dependency Enterprise UI Renderers vs Heavy Rich-Text/Board Libraries
+- **Status**: Accepted (Phase 5)
+- **Selected Approach**: Build lightweight `MarkdownRenderer` and `DiffViewer` React components inside Tailwind CSS rather than adding heavy third-party Markdown/editor/drag-and-drop bundles.
+- **Reasoning**: Keeps production bundle size small (`328.89 kB` JS) and avoids CVE/supply-chain surface under deadline.
+
+## ADR-014: Non-Conflated Three-Mode Behavioural Evaluation Harness
+- **Status**: Accepted (Phase 6)
+- **Context**: Combining deterministic unit/API assertions with non-deterministic live Gemini runs creates misleading accuracy percentages.
+- **Selected Approach**: Report `deterministic` (`10/10`), `live` (`5/5`), and `historical` (`5/5`) results separately in `evaluations/rubrics.py` with explicit `numerator/denominator` and sanitized evidence export (`persisted_demo_evidence.json`).
+- **Limitation**: Live runs remain subject to external Gemini TPM rate limits (`--live-cooldown 20`).
+
+## ADR-015: Same-Origin Nginx Reverse Proxy & Opt-In Trusted Docker Socket Override
+- **Status**: Accepted (Phase 7)
+- **Context**: Exposing `/var/run/docker.sock` inside a default web-facing backend container grants host-equivalent privileges, while container-local workspace paths break host Docker bind mounts.
+- **Selected Approach**: Package `frontend` as an Nginx same-origin reverse proxy (`/api/` -> `backend:8000`), keep `docker-compose.yml` non-root (`10001:10001`) with zero Docker socket by default, and isolate Docker socket + `SANDBOX_DOCKER_HOST_WORKSPACES_DIR` host-path mapping inside an explicit `docker-compose.trusted-runner.yml` override.
+- **Limitation**: Public multi-tenant cloud deployments should avoid `docker-compose.trusted-runner.yml` and delegate candidate execution to remote ephemeral microVMs or isolated runner VMs.
+
+

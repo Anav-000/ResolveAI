@@ -77,6 +77,7 @@ class Settings(BaseSettings):
     sandbox_use_docker_if_available: bool = Field(default=True)
     sandbox_allow_host_subprocess_fallback: bool = Field(default=False)
     sandbox_docker_image: str = Field(default="resolveai-sandbox-runner:latest")
+    sandbox_docker_host_workspaces_dir: str | None = Field(default=None)
 
     # Phase 2 GitHub Integration (never logged or exposed)
     github_token: str | None = Field(default=None)

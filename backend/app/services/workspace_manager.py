@@ -607,6 +607,15 @@ def run_workspace_tests(
     if use_docker:
         container_name = f"resolveai-test-{ws.id[:8]}-{uuid4().hex[:8]}"
         sandbox_abs = ws_sandbox.resolve()
+        mount_source_str = str(sandbox_abs)
+        if settings.sandbox_docker_host_workspaces_dir:
+            ws_base = Path(settings.sandbox_workspaces_dir).resolve()
+            try:
+                rel_sub = sandbox_abs.relative_to(ws_base).as_posix()
+                host_root = settings.sandbox_docker_host_workspaces_dir.rstrip("/\\")
+                mount_source_str = f"{host_root}/{rel_sub}"
+            except ValueError:
+                mount_source_str = str(sandbox_abs)
         cmd = [
             "docker",
             "run",
@@ -636,7 +645,7 @@ def run_workspace_tests(
         cmd.extend(
             [
                 "-v",
-                f"{sandbox_abs}:/work/sandbox:ro",
+                f"{mount_source_str}:/work/sandbox:ro",
                 "-w",
                 "/work/sandbox",
                 settings.sandbox_docker_image,

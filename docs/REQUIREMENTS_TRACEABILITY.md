@@ -2,7 +2,7 @@
 
 Maps every assignment requirement, technical expectation, mandatory demonstration scenario, deliverable, and evaluation criterion to its implementation location, concrete verification method, supporting evidence, status, and remaining limitations.
 
-> **Assignment Source Disclosure:** No standalone original assignment PDF/document exists in the repository filesystem. Traceability below is audited against the user-provided assignment specification (`Section 1`–`Section 7`, Areas `A`–`F`, Mandatory Scenarios `1`–`5`) and verified against persisted execution evidence, automated regression suites, and the Phase 6 evaluation harness ([evaluations/results/evaluation_report.md](../evaluations/results/evaluation_report.md)).
+> **Assignment Source Disclosure:** The original assignment file (`AI Engg Assignment - 2026-27 (1).pdf`) was provided externally and is not stored inside this repository tree. Traceability below is audited against its documented specification (`Functional Areas A–F`, `Technical Expectations`, `Mandatory Scenarios 1–5`, `Deliverables`, `Section 8`) and verified against persisted execution evidence, automated regression suites, Phase 6 evaluation outputs ([evaluations/results/evaluation_report.md](../evaluations/results/evaluation_report.md)), and Phase 7 Docker Compose + fresh-clone checks.
 
 ---
 
@@ -46,7 +46,7 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | **TE-06** | `Sec 5` | RBAC, authentication, and human approval gates for sensitive actions | `backend/app/core/security.py`, `backend/app/core/identity.py` | `DET-SEC-01`, `test_phase4_security_ownership_knowledge.py`, live browser viewer RBAC check | **verified** | `DEMO_AUTH_ENABLED=true` must be disabled in production |
 | **TE-07** | `Sec 5` | Structured logging, audit trails, and real vs mock execution distinction | `backend/app/core/logging.py`, `backend/app/models/foundation.py` | `AuditEvent` persistence (`26` live rows), `execution_environment="docker_isolated"`, `fault_injection_active` disclosure | **verified** | — |
 | **TE-08** | `Sec 5` | No secrets committed to Git; `.gitignore` and `.dockerignore` hygiene | `.gitignore`, `.dockerignore`, `backend/.env.example` | `git status`, `git ls-files`, zero secret scan on `evaluations/results/` | **verified** | — |
-| **TE-09** | `Sec 4,7` | Dockerized reproducible deployment (platform compose) | `sandbox/Dockerfile.runner` (runner built); root compose pending | Candidate runner verified; full platform Docker Compose reserved for **Phase 7** | **partially verified** | Full backend+frontend Compose packaging in Phase 7 |
+| **TE-09** | `Sec 4,7` | Dockerized reproducible deployment | `backend/Dockerfile`, `frontend/Dockerfile`, `docker-compose.yml`, `docker-compose.trusted-runner.yml`, `sandbox/Dockerfile.runner` | Verified `docker compose up --build -d`, `/api/` reverse proxy, restart DB persistence, `docker_isolated` via trusted-runner override, and fresh-clone boot | **verified** | Trusted-local Docker socket override (`docker-compose.trusted-runner.yml`) is opt-in and unsuitable for public untrusted multi-tenancy |
 
 ---
 
@@ -62,4 +62,4 @@ Maps every assignment requirement, technical expectation, mandatory demonstratio
 | **DL-01** | Architecture, traceability, decisions, scenarios, limitations, status docs | `docs/*.md`, `README.md` | Verified up to date at Phase 6 commit | **verified** | — |
 | **DL-02** | Reproducible engineering sandbox (`sandbox/collection_app`) | `sandbox/` | Seeded SQLite ledger, defective Bug A & Bug B baselines, `calling.py`, `sandbox/tests/` | **verified** | — |
 | **DL-03** | Behavioural evaluation suite (`evaluations/`) | `evaluations/dataset.json`, `run_evaluation.py`, `rubrics.py`, `results/` | Executed across all 20 cases (`10/10` deterministic, `5/5` live, `5/5` historical) | **verified** | — |
-| **DL-04** | Live end-to-end demonstration readiness & video guide | `VIDEO_DEMO_GUIDE.md`, Docker Compose | `VIDEO_DEMO_GUIDE.md` + browser walkthrough verified; full platform Docker Compose in Phase 7 | **partially verified** | Phase 7 final Docker Compose deployment & recording |
+| **DL-04** | Live end-to-end demonstration readiness, video guide & deployment | `VIDEO_DEMO_GUIDE.md`, `docker-compose.yml`, `.env.example` | `VIDEO_DEMO_GUIDE.md` verified; packaged Compose + fresh-clone verified end-to-end; video recording awaiting final user capture | **partially verified** | Demonstration video recording & upload remain user-executed |

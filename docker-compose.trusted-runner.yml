@@ -1,0 +1,27 @@
+# Explicit TRUSTED-LOCAL evaluation override for executing Docker-isolated sandbox
+# tests (`resolveai-sandbox-runner:latest`) from inside the packaged backend.
+#
+# SECURITY WARNING:
+# Mounting /var/run/docker.sock grants host-equivalent container orchestration
+# privileges to the backend container. NEVER enable this override in an untrusted,
+# multi-tenant, or publicly exposed deployment.
+#
+# Usage (from repository root):
+#   docker build -f sandbox/Dockerfile.runner -t resolveai-sandbox-runner:latest sandbox
+#   $env:SANDBOX_HOST_WORKSPACES_DIR = "$PWD\.compose-workspaces"
+#   docker compose -f docker-compose.yml -f docker-compose.trusted-runner.yml up --build -d
+
+services:
+  backend:
+    # Socket permissions on Docker Desktop require root or matching socket GID;
+    # isolated strictly to this trusted-local override.
+    user: "0:0"
+    environment:
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      DEMO_AUTH_ENABLED: ${DEMO_AUTH_ENABLED:-true}
+      SANDBOX_USE_DOCKER_IF_AVAILABLE: "true"
+      SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK: "false"
+      SANDBOX_DOCKER_HOST_WORKSPACES_DIR: ${SANDBOX_HOST_WORKSPACES_DIR:?Set SANDBOX_HOST_WORKSPACES_DIR to an absolute host path matching the workspaces bind mount}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${SANDBOX_HOST_WORKSPACES_DIR}:/data/workspaces

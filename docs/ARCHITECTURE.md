@@ -205,4 +205,38 @@ ResolveAI is structured as a **modular monolith** backed by FastAPI, SQLAlchemy 
 - `ToolRegistry` registers 42 total tools (adding 10 Phase 4 tools for ticket context/assignment/progress/blockers, follow-up scheduling, resolution validation requests, and knowledge versioning/contradictions/learning).
 - `AuditEvent` records actor identity, prior/new state, and secret-redacted details; `GET /api/v1/observability/summary` computes real DB-derived metrics across runs, tokens, latency, conflicts, approvals, patches, tickets, and follow-ups.
 
+---
+
+## 9. Phase 5 Enterprise Frontend Architecture
+
+- Built with React 18, TypeScript, Vite, and Tailwind CSS using a neutral light enterprise design system (`AppShell` grouped navigation across `Operations`, `Product and Engineering`, and `Governance`).
+- Zero-dependency custom renderers: [MarkdownRenderer.tsx](file:///d:/ResolveAI/frontend/src/components/MarkdownRenderer.tsx) (headings, tables, lists, fenced code blocks) and [DiffViewer.tsx](file:///d:/ResolveAI/frontend/src/components/DiffViewer.tsx) (unified `+/-` line diff).
+- `LoginPage` and `Switch Account` modal authenticate strictly against `POST /api/v1/auth/login` using `sessionStorage` JWT Bearer tokens; `sandboxApi.ts` shares `requestApi` auth/401 handling; permission-aware UI disables/hides restricted mutations while backend RBAC remains authoritative.
+
+---
+
+## 10. Phase 6 Behavioural Evaluation Architecture
+
+- [evaluations/dataset.json](file:///d:/ResolveAI/evaluations/dataset.json) defines 20 structured cases explicitly partitioned into `deterministic` (`10`), `live` (`5` unseen & retry runs against `gemini-3.5-flash-lite`), and `historical` (`5` read-only audits of `backend/resolveai.db`) modes.
+- [evaluations/rubrics.py](file:///d:/ResolveAI/evaluations/rubrics.py) computes separate numerator/denominator aggregates per mode (never mixing deterministic and live scores) and exports sanitized artifacts (`summary.json`, `detailed_results.json`, `persisted_demo_evidence.json`, `evaluation_report.md`).
+
+---
+
+## 11. Phase 7 Packaged Deployment & Sandbox Runner Topology
+
+```mermaid
+flowchart LR
+  Browser["User Browser (http://127.0.0.1:8080)"] -->|Same-Origin HTTP| Nginx["Frontend Container (nginx:1.27-alpine)"]
+  Nginx -->|"/api/* proxy_pass"| Backend["Backend Container (python:3.13-slim, UID 10001)"]
+  Nginx -->|"Static SPA /"| Dist["Built Vite Bundle"]
+  Backend --> DB["Named Volume: /data/resolveai.db + /data/workspaces"]
+  Backend --> SData["Named Volume: /app/sandbox/data"]
+  Backend -.->|"Optional Trusted-Local Override ONLY"| Sock["/var/run/docker.sock + SANDBOX_DOCKER_HOST_WORKSPACES_DIR"]
+  Sock -.-> Runner["Ephemeral Runner: resolveai-sandbox-runner (--network=none, --cap-drop=ALL, --read-only, UID 10001)"]
+```
+
+- **Default Packaged Mode** (`docker-compose.yml`): `backend` runs non-root (`10001:10001`) with **zero Docker socket mount**, `SANDBOX_USE_DOCKER_IF_AVAILABLE=false`, `SANDBOX_ALLOW_HOST_SUBPROCESS_FALLBACK=false`, and `DEMO_AUTH_ENABLED=false` by default. `backend/docker-entrypoint.sh` executes `alembic upgrade head` automatically before starting `uvicorn`. `frontend` serves static assets and reverse-proxies `/api/` same-origin to `backend:8000` (`VITE_API_BASE_URL=/`).
+- **Trusted-Local Runner Override** (`docker-compose.trusted-runner.yml`): explicitly mounts `/var/run/docker.sock` and translates container workspace paths via `SANDBOX_DOCKER_HOST_WORKSPACES_DIR` so sibling `resolveai-sandbox-runner:latest` containers mount the exact per-case candidate directory read-only (`/work/sandbox:ro`). Never suitable for untrusted public multi-tenant hosting.
+
+
 

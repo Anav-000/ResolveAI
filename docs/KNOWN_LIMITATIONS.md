@@ -1,6 +1,6 @@
-# Known Limitations (Phase 6)
+# Known Limitations (Phase 7)
 
-This document accurately reflects current capabilities and boundaries after **Phase 6**:
+This document accurately reflects current capabilities and boundaries after **Phase 7**:
 
 1. **Docker Isolation Policy & Container Prerequisites**:
    - Candidate sandbox tests require the running Docker daemon (`29.9.3` verified on host) and the built runner image `resolveai-sandbox-runner:latest` (`sandbox/Dockerfile.runner`).
@@ -26,9 +26,12 @@ This document accurately reflects current capabilities and boundaries after **Ph
    - Agent tool execution summaries, token counts, and evidence items are fetched and rendered cleanly upon completion of each bounded backend `/messages` or `/resume` call; live token-by-token / WebSocket streaming is not implemented in this phase.
 
 7. **Original Assignment File & Multi-Attempt Live Scenario 5 Note**:
-   - No external original assignment file exists inside the repository tree; requirements traceability is verified against the user-supplied assignment specification captured in `docs/REQUIREMENTS_TRACEABILITY.md`.
+   - The original assignment specification (`AI Engg Assignment - 2026-27 (1).pdf`) was provided externally and is not present as a file inside the repository tree; requirements traceability is audited against its documented requirements (`Areas A–F`, `Sections 1–8`, `DS-01`..`DS-05`).
    - Historical case `RAI-0005` reflects a single live Gemini patch attempt (`151,013` tokens) before escalation; the complete two-attempt bounded retry + distinct patch + double-rollback exhaustion flow is verified deterministically in `DET-DS05` (inside `docker_isolated`) and separately exercised live in `LIVE-DS05-RETRY` (hitting `token_budget_reached` at `91,180` tokens after 1 patch, 3 tests, and clean escalation).
    - Running consecutive live Gemini evaluation cases without `--live-cooldown` can trigger free-tier/TPM `PROVIDER_RATE_LIMITED` (`429`) throttling; the evaluation runner uses a 20s cooldown between live runs.
+   - Historical case `RAI-0004` (Scenario 3) began with an explicitly disclosed `seeded_initial_hypothesis` (`bug`) classification before live Gemini reclassified it to `configuration_operational`; Scenario 5 (`RAI-0005`, `DET-DS05`, `LIVE-DS05-RETRY`) uses an explicitly labeled evaluation-only fault-injection gate (`fault_injection_active=True`, disabled by default).
+   - All sandbox business data, payments, and outbound calling restrictions (`08:00-19:00 Asia/Kolkata`) are synthetic demonstration fixtures; the AI never modifies or deploys to a live external production environment.
 
-8. **Remaining Module Scheduled for Phase 7**:
-   - Full platform Docker Compose packaging & final submission preparation (**Phase 7**).
+8. **Packaged Docker Deployment & Runner Scope**:
+   - The default `docker-compose.yml` runs non-root (`UID 10001`) with no `/var/run/docker.sock` mount (`SANDBOX_USE_DOCKER_IF_AVAILABLE=false`) to avoid shipping a privileged socket configuration by default. Executing Docker-isolated candidate tests from inside the packaged backend container requires explicitly enabling `docker-compose.trusted-runner.yml` (trusted local use only; unsuitable for untrusted public multi-tenant hosting).
+   - Full scalability under heavy multi-user concurrency is constrained by SQLite's single-writer lock compared with PostgreSQL.
